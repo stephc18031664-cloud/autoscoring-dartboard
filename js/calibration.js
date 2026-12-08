@@ -171,10 +171,12 @@
 
   /**
    * Redresse une image (vue caméra) vers le repère de la cible.
+   * Pour chaque pixel du carré de sortie, on échantillonne l'image source :
+   * `H` doit donc être la matrice **redressé → image** (`HRectToImg`).
    * @param {Uint8ClampedArray} srcData pixels RGBA de l'image source
    * @param {number} sw largeur source
    * @param {number} sh hauteur source
-   * @param {number[]} H image source → image redressée
+   * @param {number[]} H matrice redressé → image
    * @param {Uint8ClampedArray} outData destination RGBA (size*size*4)
    * @param {number} size taille de sortie
    */

@@ -441,6 +441,44 @@
       t.ok(Math.abs(top.x - canon.points[0].x) < 1e-6 && Math.abs(top.y - canon.points[0].y) < 1e-6,
         'le haut reste en haut');
     });
+
+    t.test('calibration : le redressement utilise la matrice redressé → image', function () {
+      var W = 800, H = 450, size = 640;
+      var src = new Uint8ClampedArray(W * H * 4);
+      var x, y, i;
+      for (y = 0; y < H; y++) {
+        for (x = 0; x < W; x++) {
+          i = (y * W + x) * 4;
+          src[i] = 90; src[i + 1] = 90; src[i + 2] = 90; src[i + 3] = 255;
+        }
+      }
+      // Pastille jaune au centre exact de l'image : elle doit se retrouver au centre du carré.
+      for (y = H / 2 - 10; y < H / 2 + 10; y++) {
+        for (x = W / 2 - 10; x < W / 2 + 10; x++) {
+          i = (y * W + x) * 4;
+          src[i] = 255; src[i + 1] = 255; src[i + 2] = 0;
+        }
+      }
+
+      var pts = [
+        { x: 400, y: 60 }, { x: 400, y: 390 }, { x: 140, y: 225 }, { x: 660, y: 225 }
+      ];
+      var cal = Calibration.create(pts, size, W, H);
+      var out = new Uint8ClampedArray(size * size * 4);
+      Calibration.warp(src, W, H, cal.HRectToImg, out, size);
+
+      var black = 0;
+      for (i = 0; i < out.length; i += 4) {
+        if (out[i] + out[i + 1] + out[i + 2] === 0) black++;
+      }
+      t.ok(black / (size * size) < 0.02,
+        'le redressement ne produit pas de zones noires (vu ' + black + ' px)');
+
+      var centre = (size / 2) * size + (size / 2);
+      var o = centre * 4;
+      t.ok(out[o] > 200 && out[o + 1] > 200 && out[o + 2] < 60,
+        'le centre de l’image source reste au centre du carré');
+    });
   }
 
   /* ----------------------------- Point d'entrée ----------------------------- */

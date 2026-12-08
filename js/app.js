@@ -298,6 +298,7 @@
 
       if (state.screen === 'game') renderGameFrame();
       else if (state.calibration.phase === 'check') drawCalibrationPreview();
+      else if (state.calibration.active) syncCalibrationOverlay();
     }
     state.liveRAF = requestAnimationFrame(frame);
   }
@@ -340,7 +341,7 @@
     if (!state.calib) return null;
 
     var src = work.ctx.getImageData(0, 0, work.canvas.width, work.canvas.height);
-    Calibration.warp(src.data, work.canvas.width, work.canvas.height, state.calib.HImgToRect, work.boardImage.data, RENDER_SIZE);
+    Calibration.warp(src.data, work.canvas.width, work.canvas.height, state.calib.HRectToImg, work.boardImage.data, RENDER_SIZE);
     return { gray: Detection.toGray(work.boardImage.data, RENDER_SIZE, RENDER_SIZE), width: RENDER_SIZE, height: RENDER_SIZE };
   }
 
@@ -408,7 +409,12 @@
 
       addCalibButton('Quitter', 'btn', cancelCalibration, false);
     } else if (c.phase === 'check') {
-      el.calibText.textContent = 'Vérifiez l’alignement du gabarit avec la cible.';
+      var verdicts = {
+        ok: 'Vérifiez l’alignement du gabarit avec la cible. En haut à gauche, la vue brute montre où vos 4 points ont été pris.',
+        black: 'L’image capturée est noire : la caméra n’a rien envoyé. Touchez Recommencer, puis vérifiez que la vidéo est visible.',
+        empty: 'La zone visée est vide : les 4 points ne sont pas sur la cible. Touchez Recommencer et visez le double extérieur.'
+      };
+      el.calibText.textContent = verdicts[c.verdict] || 'Capture de l’image en cours…';
       addCalibButton('Recommencer', 'btn', function () {
         state.calibration = { active: true, phase: 'capture', points: [] };
         el.calibPreviewWrap.hidden = true;
@@ -416,7 +422,7 @@
         resizeCalibrationOverlay();
         renderCalibrationUI();
       }, false);
-      addCalibButton('Valider', 'btn btn-primary', validateCalibration, false);
+      addCalibButton('Valider', 'btn btn-primary', validateCalibration, c.verdict !== 'ok');
     }
   }
 
@@ -450,6 +456,22 @@
     el.calibOverlay._displayW = w;
     el.calibOverlay._displayH = h;
     drawCalibrationOverlay();
+  }
+
+  /**
+   * Sur iOS, la taille réelle de la vidéo peut n’être connue qu’après le
+   * démarrage du flux. On remesure la zone de calibration dès qu’elle change :
+   * sans cela, les points touchés ne correspondent pas à l’image affichée.
+   */
+  function syncCalibrationOverlay() {
+    var c = state.calibration;
+    var w = el.video.videoWidth || 0;
+    var h = el.video.videoHeight || 0;
+    if (!w || !h) return;
+    var sig = w + 'x' + h + ':' + (el.video.getBoundingClientRect().width | 0);
+    if (c.overlaySig === sig) return;
+    c.overlaySig = sig;
+    resizeCalibrationOverlay();
   }
 
   function drawCalibrationOverlay() {
@@ -532,6 +554,7 @@
 
     state.calibration.pending = calib;
     state.calibration.phase = 'check';
+    state.calibration.verdict = null;
     el.calibPreviewWrap.hidden = false;
     el.calibOverlay.hidden = true;
     renderCalibrationUI();
@@ -554,7 +577,7 @@
     if (!ws) return;
     var img = work.ctx.getImageData(0, 0, work.canvas.width, work.canvas.height);
     var out = new Uint8ClampedArray(RENDER_SIZE * RENDER_SIZE * 4);
-    Calibration.warp(img.data, work.canvas.width, work.canvas.height, calib.HImgToRect, out, RENDER_SIZE);
+    Calibration.warp(img.data, work.canvas.width, work.canvas.height, calib.HRectToImg, out, RENDER_SIZE);
 
     var ctx = el.calibPreview.getContext('2d');
     var tmp = ctx.createImageData(RENDER_SIZE, RENDER_SIZE);
@@ -565,11 +588,102 @@
       ratios: Scoring.RATIOS,
       color: 'rgba(80, 230, 255, .95)'
     });
+
+    drawRawThumbnail(ctx, work.canvas);
+    updatePreviewQuality(img.data, out);
+  }
+
+  /**
+   * Luminance moyenne (0..255) d'une image RGBA, en échantillonnant 1 pixel sur 16.
+   * Sert à repérer une capture noire ou une zone vide.
+   */
+  function meanLuma(data) {
+    if (!data || data.length < 4) return 0;
+    var sum = 0, n = 0;
+    for (var i = 0; i + 3 < data.length; i += 64) {
+      sum += data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+      n++;
+    }
+    return n ? sum / n : 0;
+  }
+
+  /**
+   * Incruste la vue brute (avec les 4 points) en haut à gauche de l'aperçu :
+   * on distingue ainsi une capture noire d'un simple décalage des points.
+   */
+  function drawRawThumbnail(ctx, source) {
+    var size = RENDER_SIZE;
+    var tw = Math.round(size * 0.34);
+    var th = Math.max(1, Math.round(tw * source.height / source.width));
+    var pad = Math.round(size * 0.02);
+
+    ctx.save();
+    ctx.drawImage(source, pad, pad, tw, th);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255, 255, 255, .75)';
+    ctx.strokeRect(pad, pad, tw, th);
+
+    var pts = state.calibration.points || [];
+    if (pts.length >= 2) {
+      ctx.beginPath();
+      pts.forEach(function (p, i) {
+        var x = pad + p.x * tw;
+        var y = pad + p.y * th;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      if (pts.length === 4) ctx.closePath();
+      ctx.strokeStyle = 'rgba(255, 196, 71, .95)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    pts.forEach(function (p, i) {
+      var x = pad + p.x * tw;
+      var y = pad + p.y * th;
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(59, 130, 246, .95)';
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 10px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(i + 1), x, y + 1);
+    });
+    ctx.restore();
+  }
+
+  /**
+   * Qualifie l'aperçu : capture noire, zone visée vide, ou correct.
+   * Met à jour le bandeau et l'état du bouton Valider.
+   */
+  function updatePreviewQuality(raw, rect) {
+    var c = state.calibration;
+    if (!c || c.phase !== 'check') return;
+
+    var rawLuma = meanLuma(raw);
+    var rectLuma = meanLuma(rect);
+    var verdict;
+    if (rawLuma < 5) verdict = 'black';
+    else if (rectLuma < 6) verdict = 'empty';
+    else verdict = 'ok';
+
+    if (c.verdict === verdict) return;
+    c.verdict = verdict;
+    c.rawLuma = Math.round(rawLuma);
+    c.rectLuma = Math.round(rectLuma);
+    renderCalibrationUI();
   }
 
   function validateCalibration() {
     var calib = state.calibration.pending;
     if (!calib || !calib.normalizedPoints) { toast('Calibration invalide', 'error'); return; }
+    if (state.calibration.verdict !== 'ok') {
+      toast('Aperçu inutilisable : recommencez la calibration.', 'error');
+      return;
+    }
 
     state.calibNorm = calib.normalizedPoints;
     state.calibAspect = (el.video.videoWidth || 1) / (el.video.videoHeight || 1);
