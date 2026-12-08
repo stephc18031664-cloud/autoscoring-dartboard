@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Tests — Autoscoring</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0; padding: 24px;
+      background: #0a0e17; color: #e9eefb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+    }
+    main { max-width: 860px; margin: 0 auto; }
+    h1 { font-size: 1.5rem; margin: 0 0 4px; }
+    .sub { color: #93a1bd; font-size: .9rem; margin-bottom: 20px; }
+    #summary {
+      padding: 14px 16px; border-radius: 12px; font-weight: 700;
+      border: 1px solid #263149; background: #121826; margin-bottom: 18px;
+      font-size: 1.05rem;
+    }
+    #summary.ok { border-color: rgba(34,197,94,.55); color: #8ff0ad; }
+    #summary.ko { border-color: rgba(239,68,68,.55); color: #ff9a9a; }
+    .row { display: flex; gap: 10px; align-items: flex-start; padding: 7px 10px; border-radius: 8px; font-size: .88rem; }
+    .row:nth-child(odd) { background: rgba(255,255,255,.02); }
+    .row .badge { flex: none; width: 1.4em; font-weight: 800; }
+    .row.ok .badge { color: #22c55e; }
+    .row.ko { color: #ffb4b4; }
+    .row.ko .badge { color: #ef4444; }
+    .row .err { display: block; color: #ffd0d0; font-size: .8rem; margin-top: 2px; }
+    .section { margin: 18px 0 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: #93a1bd; }
+    code { background: #121826; padding: 1px 5px; border-radius: 5px; }
+    a { color: #7db1ff; }
+    .back { display: inline-block; margin-top: 22px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Tests — Autoscoring</h1>
+  <p class="sub">Scoring, homographie et moteurs de jeu. Aucune caméra nécessaire.</p>
+  <div id="summary">Exécution…</div>
+  <div id="results"></div>
+  <a class="back" href="../index.html">← Retour à l’application</a>
+</main>
+
+<script src="../js/scoring.js"></script>
+<script src="../js/calibration.js"></script>
+<script src="../js/games/501.js"></script>
+<script src="../js/games/cricket.js"></script>
+<script src="../js/games/aroundtheclock.js"></script>
+<script src="harness.js"></script>
+<script src="cases.js"></script>
+<script>
+  (function () {
+    var api = {
+      Scoring: window.Scoring,
+      Calibration: window.Calibration,
+      Games501: window.Games501,
+      GamesCricket: window.GamesCricket,
+      GamesAroundTheClock: window.GamesAroundTheClock
+    };
+
+    var harness = window.TestHarness.createHarness();
+    window.TestCases.register(harness, api);
+    var report = harness.run();
+
+    var summary = document.getElementById('summary');
+    summary.textContent = report.passed + ' / ' + report.total + ' tests réussis' +
+      (report.failed ? ' — ' + report.failed + ' échec(s)' : ' — tout est vert ✅');
+    summary.className = report.failed ? 'ko' : 'ok';
+
+    var box = document.getElementById('results');
+    report.results.forEach(function (r) {
+      var row = document.createElement('div');
+      row.className = 'row ' + (r.ok ? 'ok' : 'ko');
+      var badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = r.ok ? '✓' : '✗';
+      row.appendChild(badge);
+      var label = document.createElement('span');
+      label.textContent = r.name;
+      if (!r.ok && r.error) {
+        var err = document.createElement('span');
+        err.className = 'err';
+        err.textContent = r.error;
+        label.appendChild(err);
+      }
+      row.appendChild(label);
+      box.appendChild(row);
+    });
+
+    // Exposé pour un éventuel pilotage automatisé.
+    window.__testReport = report;
+  })();
+</script>
+</body>
+</html>
