@@ -4,7 +4,7 @@ Application web (PWA) qui compte automatiquement les points d'une cible de fléc
 partir de la caméra d'un iPhone fixé au-dessus de la cible.
 
 - **Site publié :** <https://stephc18031664-cloud.github.io/autoscoring-dartboard/>
-- **Dépôt :** <https://github.com/stephc18031664-cloud/autoscoring-dartboard> (branche `principal`)
+- **Dépôt :** <https://github.com/stephc18031664-cloud/autoscoring-dartboard> (branche de travail `principal`, miroir de publication `main`)
 - **Coût :** zéro (GitHub Pages + code statique, aucun serveur, aucune clé d'API).
 - **Public visé :** iPhone 13 / Safari iOS 16+, installation sur l'écran d'accueil.
 
@@ -305,3 +305,7 @@ node tools/make-icons.js
   il n'y a pas d'invite automatique.
 - La mise à jour du service worker est immédiate (`skipWaiting`), mais Safari peut conserver
   l'ancienne version quelques instants : fermer puis rouvrir l'app en cas de doute.
+- Le dépôt contient deux branches identiques : `principal` (branche de travail) et `main`
+  (source actuelle de GitHub Pages). Le jeton de publication n'a pas les droits
+  d'administration : pour basculer la branche par défaut et la source Pages sur `principal`,
+  utiliser **Settings → General → Default branch**, puis **Settings → Pages**.
