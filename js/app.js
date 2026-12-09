@@ -1017,7 +1017,10 @@
     state.addMode = false;
     state.settings.mode = config.mode;
     state.settings.playerCount = config.players.length;
-    state.settings.playerNames = config.players.map(function (p) { return p.name; });
+    state.settings.playerNames = config.players.map(function (p) {
+      if (typeof p === 'string') return p;
+      return (p && p.name) || '';
+    });
     if (config.mode === 'cricket') state.settings.variant = config.variant;
     if (config.mode === '501') {
       state.settings.startScore = config.startScore;
@@ -1462,7 +1465,221 @@
 
   /* ----------------------------- Configuration de partie ----------------------------- */
 
+  /* ------------------ Nouvelle partie : assistant en étapes ------------------ */
+
+  /** État partagé entre les étapes (survit à la fermeture des modales). */
+  function setupState() {
+    if (!window.__setupState) window.__setupState = {};
+    return window.__setupState;
+  }
+
+  /** Étape 1 : choix du jeu. */
+  function openStep1() {
+    var st = setupState();
+    var local = { mode: st.mode || state.settings.mode || 'cricket' };
+
+    var body = create('div');
+    body.appendChild(create('label', '', 'Jeu'));
+    body.appendChild(segmented([
+      { value: 'cricket', label: 'Cricket' },
+      { value: '501', label: '501' },
+      { value: 'atc', label: 'Around the clock' }
+    ], local.mode, function (v) { local.mode = v; }));
+
+    openModal({
+      title: 'Nouvelle partie : jeu',
+      body: body,
+      buttons: [
+        { label: 'Annuler', className: '', close: true },
+        {
+          label: 'Suivant',
+          className: 'btn-primary',
+          close: false,
+          onClick: function () {
+            st.mode = local.mode;
+            if (local.mode === 'cricket' || local.mode === '501') openStep2();
+            else openStep3();
+          }
+        }
+      ]
+    });
+  }
+
+  /** Étape 2 : variante (Cricket) ou options de score (501). */
+  function openStep2() {
+    var st = setupState();
+    var local = {
+      variant: st.variant || state.settings.variant || 'standard',
+      startScore: st.startScore || state.settings.startScore || 501,
+      doubleOut: st.doubleOut !== undefined ? st.doubleOut : state.settings.doubleOut !== false
+    };
+
+    var body = create('div');
+
+    if (st.mode === '501') {
+      body.appendChild(create('label', '', 'Score de départ'));
+      body.appendChild(segmented([
+        { value: 301, label: '301' },
+        { value: 501, label: '501' },
+        { value: 701, label: '701' }
+      ], local.startScore, function (v) { local.startScore = Number(v); }));
+
+      var row = create('label', 'check-row');
+      row.style.display = 'flex';
+      row.style.alignItems = 'center';
+      row.style.gap = '10px';
+      row.style.marginTop = '12px';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = local.doubleOut;
+      cb.style.width = '22px';
+      cb.style.height = '22px';
+      cb.addEventListener('change', function () { local.doubleOut = cb.checked; });
+      row.appendChild(cb);
+      row.appendChild(create('span', '', 'Double-out obligatoire pour finir'));
+      body.appendChild(row);
+    } else {
+      body.appendChild(create('label', '', 'Variante'));
+      body.appendChild(segmented([
+        { value: 'standard', label: 'Classique' },
+        { value: 'cutthroat', label: 'Cut-throat' },
+        { value: 'noscore', label: 'No Score' }
+      ], local.variant, function (v) { local.variant = v; }));
+    }
+
+    openModal({
+      title: st.mode === '501' ? 'Nouvelle partie : options' : 'Nouvelle partie : variante',
+      body: body,
+      buttons: [
+        { label: 'Retour', className: '', close: false, onClick: function () { openStep1(); } },
+        {
+          label: 'Suivant',
+          className: 'btn-primary',
+          close: false,
+          onClick: function () {
+            st.variant = local.variant;
+            st.startScore = local.startScore;
+            st.doubleOut = local.doubleOut;
+            openStep3();
+          }
+        }
+      ]
+    });
+  }
+
+  /** Étape 3 : nombre de joueurs. */
+  function openStep3() {
+    var st = setupState();
+    var local = { count: Math.max(1, Math.min(8, st.count || state.settings.playerCount || 2)) };
+
+    var body = create('div');
+    body.appendChild(create('label', '', 'Nombre de joueurs'));
+    body.appendChild(segmented([1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
+      return { value: n, label: String(n) };
+    }), local.count, function (v) { local.count = Number(v); }));
+
+    openModal({
+      title: 'Nouvelle partie : joueurs',
+      body: body,
+      buttons: [
+        {
+          label: 'Retour',
+          className: '',
+          close: false,
+          onClick: function () {
+            if (st.mode === 'cricket' || st.mode === '501') openStep2();
+            else openStep1();
+          }
+        },
+        {
+          label: 'Suivant',
+          className: 'btn-primary',
+          close: false,
+          onClick: function () {
+            st.count = local.count;
+            openStep4(local.count);
+          }
+        }
+      ]
+    });
+  }
+
+  /** Étape 4 : noms des joueurs, puis démarrage. */
+  function openStep4(count) {
+    var st = setupState();
+    count = Math.max(1, Math.min(8, count || st.count || 2));
+
+    var defaults = state.settings.playerNames || [];
+    var names = (st.names || []).slice();
+    while (names.length < 8) {
+      names.push(defaults[names.length] || ('Joueur ' + (names.length + 1)));
+    }
+
+    var body = create('div');
+    body.appendChild(create('label', '', 'Noms des joueurs'));
+
+    var box = create('div', 'players-list');
+    body.appendChild(box);
+
+    var inputs = [];
+    for (var i = 0; i < count; i++) {
+      var row = create('div', 'player-row');
+      var input = document.createElement('input');
+      input.className = 'input';
+      input.type = 'text';
+      input.maxLength = 24;
+      input.value = names[i] || ('Joueur ' + (i + 1));
+      input.placeholder = 'Joueur ' + (i + 1);
+      input.setAttribute('aria-label', 'Nom du joueur ' + (i + 1));
+      row.appendChild(input);
+      box.appendChild(row);
+      inputs.push(input);
+    }
+
+    openModal({
+      title: 'Nouvelle partie : noms',
+      body: body,
+      buttons: [
+        { label: 'Retour', className: '', close: false, onClick: function () { openStep3(); } },
+        {
+          label: 'Commencer',
+          className: 'btn-primary',
+          close: false,
+          onClick: function () {
+            var players = [];
+            for (var i = 0; i < count; i++) {
+              var v = (inputs[i].value || '').trim();
+              players.push(v || ('Joueur ' + (i + 1)));
+            }
+            st.names = players.slice();
+            st.count = count;
+
+            var padded = players.slice();
+            while (padded.length < 8) padded.push('Joueur ' + (padded.length + 1));
+            state.settings.playerNames = padded;
+
+            closeModal();
+            startGame({
+              mode: st.mode,
+              variant: st.variant,
+              startScore: st.startScore,
+              doubleOut: st.doubleOut,
+              players: players
+            });
+          }
+        }
+      ]
+    });
+  }
+
+  /** Point d'entrée : démarre l'assistant de nouvelle partie. */
   function openSetup() {
+    window.__setupState = {};
+    openStep1();
+  }
+
+  /** Ancienne fenêtre unique, conservée mais plus utilisée. */
+  function openSetupLegacy() {
     var body = create('div');
     var local = {
       mode: state.settings.mode || 'cricket',
