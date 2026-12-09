@@ -571,7 +571,7 @@ img { max-width: 100%; }
   inset: 0;
   z-index: 40;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
 }
 

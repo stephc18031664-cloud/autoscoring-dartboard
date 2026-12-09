@@ -1473,21 +1473,92 @@
     return window.__setupState;
   }
 
-  /** Étape 1 : choix du jeu. */
-  function openStep1() {
+  /* ------------------ Nouvelle partie : fenêtre unique ------------------ */
+
+  var GAME_LABEL = { '501': '501', cricket: 'Cricket', atc: 'Around the clock' };
+
+  /** Point d'entrée : réinitialise les choix puis ouvre la fenêtre du jeu. */
+  function openSetup() {
+    window.__setupState = {
+      mode: '501',
+      variant: 'standard',
+      startScore: 501,
+      doubleOut: true,
+      count: Math.max(1, Math.min(8, state.settings.playerCount || 2)),
+      names: (state.settings.playerNames || []).slice()
+    };
+    openGameStep();
+  }
+
+  /** Fenêtre unique : choix du jeu, puis variante (Cricket) ou options (501). */
+  function openGameStep() {
     var st = setupState();
-    var local = { mode: st.mode || state.settings.mode || 'cricket' };
+    if (!GAME_LABEL[st.mode]) st.mode = '501';
+    if (!st.variant) st.variant = 'standard';
+    if (!st.startScore) st.startScore = 501;
+    if (st.doubleOut === undefined) st.doubleOut = true;
 
     var body = create('div');
-    body.appendChild(create('label', '', 'Jeu'));
-    body.appendChild(segmented([
-      { value: 'cricket', label: 'Cricket' },
+
+    var modeField = create('div', 'field');
+    modeField.appendChild(create('label', '', 'Jeu'));
+    modeField.appendChild(segmented([
       { value: '501', label: '501' },
+      { value: 'cricket', label: 'Cricket' },
       { value: 'atc', label: 'Around the clock' }
-    ], local.mode, function (v) { local.mode = v; st.mode = local.mode; if (typeof el !== 'undefined' && el.modalTitle) el.modalTitle.textContent = local.mode === 'cricket' ? 'Nouvelle partie : Cricket' : local.mode === '501' ? 'Nouvelle partie : 501' : 'Nouvelle partie : Around the clock'; }));
+    ], st.mode, function (v) {
+      st.mode = v;
+      if (el.modalTitle) el.modalTitle.textContent = GAME_LABEL[v];
+      renderOptions();
+    }));
+    body.appendChild(modeField);
+
+    var optionsBox = create('div');
+    body.appendChild(optionsBox);
+
+    function renderOptions() {
+      while (optionsBox.firstChild) optionsBox.removeChild(optionsBox.firstChild);
+
+      if (st.mode === 'cricket') {
+        var variantField = create('div', 'field');
+        variantField.appendChild(create('label', '', 'Variante'));
+        variantField.appendChild(segmented([
+          { value: 'standard', label: 'Classique' },
+          { value: 'cutthroat', label: 'Cut-throat' },
+          { value: 'noscore', label: 'No Score' }
+        ], st.variant, function (v) { st.variant = v; }));
+        optionsBox.appendChild(variantField);
+      } else if (st.mode === '501') {
+        var scoreField = create('div', 'field');
+        scoreField.appendChild(create('label', '', 'Score de départ'));
+        scoreField.appendChild(segmented([
+          { value: 301, label: '301' },
+          { value: 501, label: '501' },
+          { value: 701, label: '701' }
+        ], st.startScore, function (v) { st.startScore = Number(v); }));
+
+        var row = create('label', 'check-row');
+        row.style.display = 'flex';
+        row.style.alignItems = 'center';
+        row.style.gap = '10px';
+        row.style.marginTop = '10px';
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = st.doubleOut;
+        cb.style.width = '22px';
+        cb.style.height = '22px';
+        cb.addEventListener('change', function () { st.doubleOut = cb.checked; });
+        row.appendChild(cb);
+        row.appendChild(create('span', '', 'Double-out obligatoire pour finir'));
+        scoreField.appendChild(row);
+        optionsBox.appendChild(scoreField);
+      }
+    }
+
+    renderOptions();
 
     openModal({
-      title: 'Nouvelle partie',
+      title: GAME_LABEL[st.mode],
       body: body,
       buttons: [
         { label: 'Annuler', className: '', close: true },
@@ -1495,101 +1566,34 @@
           label: 'Suivant',
           className: 'btn-primary',
           close: false,
-          onClick: function () {
-            st.mode = local.mode;
-            if (local.mode === 'cricket' || local.mode === '501') openStep2();
-            else openStep3();
-          }
+          onClick: function () { openStep3(); }
         }
       ]
     });
   }
 
-  /** Étape 2 : variante (Cricket) ou options de score (501). */
-  function openStep2() {
-    var st = setupState();
-    var local = {
-      variant: st.variant || state.settings.variant || 'standard',
-      startScore: st.startScore || state.settings.startScore || 501,
-      doubleOut: st.doubleOut !== undefined ? st.doubleOut : state.settings.doubleOut !== false
-    };
-
-    var body = create('div');
-
-    if (st.mode === '501') {
-      body.appendChild(create('label', '', 'Score de départ'));
-      body.appendChild(segmented([
-        { value: 301, label: '301' },
-        { value: 501, label: '501' },
-        { value: 701, label: '701' }
-      ], local.startScore, function (v) { local.startScore = Number(v); }));
-
-      var row = create('label', 'check-row');
-      row.style.display = 'flex';
-      row.style.alignItems = 'center';
-      row.style.gap = '10px';
-      row.style.marginTop = '12px';
-      var cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.checked = local.doubleOut;
-      cb.style.width = '22px';
-      cb.style.height = '22px';
-      cb.addEventListener('change', function () { local.doubleOut = cb.checked; });
-      row.appendChild(cb);
-      row.appendChild(create('span', '', 'Double-out obligatoire pour finir'));
-      body.appendChild(row);
-    } else {
-      body.appendChild(create('label', '', 'Variante'));
-      body.appendChild(segmented([
-        { value: 'standard', label: 'Classique' },
-        { value: 'cutthroat', label: 'Cut-throat' },
-        { value: 'noscore', label: 'No Score' }
-      ], local.variant, function (v) { local.variant = v; }));
-    }
-
-    openModal({
-      title: st.mode === 'cricket' ? 'Nouvelle partie : Cricket - ' + st.variant : st.mode === '501' ? 'Nouvelle partie : 501 - options' : 'Nouvelle partie : Around the clock',
-      body: body,
-      buttons: [
-        { label: 'Retour', className: '', close: false, onClick: function () { openStep1(); } },
-        {
-          label: 'Suivant',
-          className: 'btn-primary',
-          close: false,
-          onClick: function () {
-            st.variant = local.variant;
-            st.startScore = local.startScore;
-            st.doubleOut = local.doubleOut;
-            openStep3();
-          }
-        }
-      ]
-    });
-  }
-
-  /** Étape 3 : nombre de joueurs. */
+  /** Étape suivante : nombre de joueurs. */
   function openStep3() {
     var st = setupState();
     var local = { count: Math.max(1, Math.min(8, st.count || state.settings.playerCount || 2)) };
 
     var body = create('div');
-    body.appendChild(create('label', '', 'Nombre de joueurs'));
-    body.appendChild(segmented([1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
+    var field = create('div', 'field');
+    field.appendChild(create('label', '', 'Nombre de joueurs'));
+    field.appendChild(segmented([1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
       return { value: n, label: String(n) };
     }), local.count, function (v) { local.count = Number(v); }));
+    body.appendChild(field);
 
     openModal({
-      title: 'Nouvelle partie : joueurs',
+      title: 'Nombre de joueurs',
       body: body,
       buttons: [
         {
           label: 'Retour',
           className: '',
           close: false,
-          onClick: function () {
-            if (st.mode === 'cricket' || st.mode === '501') openStep2();
-            else openStep1();
-          }
+          onClick: function () { openGameStep(); }
         },
         {
           label: 'Suivant',
@@ -1604,7 +1608,7 @@
     });
   }
 
-  /** Étape 4 : noms des joueurs, puis démarrage. */
+  /** Dernière étape : noms des joueurs, puis démarrage. */
   function openStep4(count) {
     var st = setupState();
     count = Math.max(1, Math.min(8, count || st.count || 2));
@@ -1616,10 +1620,11 @@
     }
 
     var body = create('div');
-    body.appendChild(create('label', '', 'Noms des joueurs'));
-
+    var field = create('div', 'field');
+    field.appendChild(create('label', '', 'Noms des joueurs'));
     var box = create('div', 'players-list');
-    body.appendChild(box);
+    field.appendChild(box);
+    body.appendChild(field);
 
     var inputs = [];
     for (var i = 0; i < count; i++) {
@@ -1637,7 +1642,7 @@
     }
 
     openModal({
-      title: 'Nouvelle partie : noms',
+      title: 'Noms des joueurs',
       body: body,
       buttons: [
         { label: 'Retour', className: '', close: false, onClick: function () { openStep3(); } },
@@ -1657,6 +1662,7 @@
             var padded = players.slice();
             while (padded.length < 8) padded.push('Joueur ' + (padded.length + 1));
             state.settings.playerNames = padded;
+            state.settings.playerCount = count;
 
             closeModal();
             startGame({
@@ -1665,151 +1671,6 @@
               startScore: st.startScore,
               doubleOut: st.doubleOut,
               players: players
-            });
-          }
-        }
-      ]
-    });
-  }
-
-  /** Point d'entrée : démarre l'assistant de nouvelle partie. */
-  function openSetup() {
-    window.__setupState = {};
-    openStep1();
-  }
-
-  /** Ancienne fenêtre unique, conservée mais plus utilisée. */
-  function openSetupLegacy() {
-    var body = create('div');
-    var local = {
-      mode: state.settings.mode || 'cricket',
-      variant: state.settings.variant || 'standard',
-      startScore: state.settings.startScore || 501,
-      doubleOut: state.settings.doubleOut !== false,
-      count: Math.max(1, Math.min(8, state.settings.playerCount || 2)),
-      names: (state.settings.playerNames || []).slice()
-    };
-
-    while (local.names.length < 8) local.names.push('Joueur ' + (local.names.length + 1));
-
-    // Mode
-    var modeField = create('div', 'field');
-    modeField.appendChild(create('label', '', 'Mode de jeu'));
-    modeField.appendChild(segmented([
-      { value: 'cricket', label: 'Cricket' },
-      { value: '501', label: '501' },
-      { value: 'atc', label: 'Around the clock' }
-    ], local.mode, function (v) { local.mode = v; refreshOptions(); }));
-    body.appendChild(modeField);
-
-    // Options spécifiques
-    var optionsField = create('div', 'field');
-    body.appendChild(optionsField);
-
-    function refreshOptions() {
-      optionsField.innerHTML = '';
-
-      if (local.mode === 'cricket') {
-        optionsField.appendChild(create('label', '', 'Variante'));
-        optionsField.appendChild(segmented([
-          { value: 'standard', label: 'Classique' },
-          { value: 'cutthroat', label: 'Cut-throat' },
-          { value: 'noscore', label: 'No Score' }
-        ], local.variant, function (v) { local.variant = v; }));
-        optionsField.appendChild(create('p', 'hint', 'Numéros 15 à 20 et bull. Trois marques pour fermer.'));
-      } else if (local.mode === '501') {
-        optionsField.appendChild(create('label', '', 'Score de départ'));
-        optionsField.appendChild(segmented([
-          { value: 301, label: '301' },
-          { value: 501, label: '501' },
-          { value: 701, label: '701' }
-        ], local.startScore, function (v) { local.startScore = Number(v); }));
-
-        var toggle = create('label', 'check-row');
-        toggle.style.display = 'flex';
-        toggle.style.alignItems = 'center';
-        toggle.style.gap = '10px';
-        toggle.style.marginTop = '10px';
-        var cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = local.doubleOut;
-        cb.style.width = '22px';
-        cb.style.height = '22px';
-        cb.addEventListener('change', function () { local.doubleOut = cb.checked; });
-        toggle.appendChild(cb);
-        toggle.appendChild(create('span', '', 'Double-out obligatoire pour finir'));
-        optionsField.appendChild(toggle);
-        optionsField.appendChild(create('p', 'hint', 'Dépassement ou arrivée à 1 : le tour est annulé.'));
-      } else {
-        optionsField.appendChild(create('p', 'hint', 'Atteignez 1, 2, 3… 20 puis le bull, dans l’ordre. Toute zone compte.'));
-      }
-    }
-
-    // Joueurs
-    var playersField = create('div', 'field');
-    playersField.appendChild(create('label', '', 'Nombre de joueurs'));
-    playersField.appendChild(segmented([1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
-      return { value: n, label: String(n) };
-    }), local.count, function (v) {
-      local.count = Number(v);
-      renderPlayers();
-    }));
-
-    var playersBox = create('div', 'players-list');
-    playersField.appendChild(playersBox);
-    body.appendChild(playersField);
-
-    function renderPlayers() {
-      playersBox.innerHTML = '';
-      for (var i = 0; i < local.count; i++) {
-        var row = create('div', 'player-row');
-        var input = document.createElement('input');
-        input.className = 'input';
-        input.type = 'text';
-        input.maxLength = 24;
-        input.value = local.names[i] || ('Joueur ' + (i + 1));
-        input.placeholder = 'Joueur ' + (i + 1);
-        input.setAttribute('aria-label', 'Nom du joueur ' + (i + 1));
-        (function (idx, inp) {
-          inp.addEventListener('input', function () { local.names[idx] = inp.value; });
-          inp.addEventListener('blur', function () {
-            if (!inp.value.trim()) {
-              inp.value = 'Joueur ' + (idx + 1);
-              local.names[idx] = inp.value;
-            }
-          });
-        })(i, input);
-        row.appendChild(input);
-        playersBox.appendChild(row);
-      }
-    }
-
-    refreshOptions();
-    renderPlayers();
-
-    openModal({
-      title: 'Nouvelle partie',
-      body: body,
-      buttons: [
-        { label: 'Annuler', className: '', close: true },
-        {
-          label: 'Commencer',
-          className: 'btn-primary',
-          onClick: function () {
-            var names = [];
-            for (var i = 0; i < local.count; i++) {
-              var n = (local.names[i] || '').trim();
-              names.push(n || ('Joueur ' + (i + 1)));
-            }
-            state.settings.playerCount = local.count;
-            state.settings.playerNames = local.names.map(function (n) { return (n || '').trim(); });
-            while (state.settings.playerNames.length < 8) state.settings.playerNames.push('Joueur ' + (state.settings.playerNames.length + 1));
-            startGame({
-              mode: local.mode,
-              variant: local.variant,
-              startScore: local.startScore,
-              doubleOut: local.doubleOut,
-              players: names
             });
           }
         }
