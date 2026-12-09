@@ -1484,10 +1484,10 @@
       { value: 'cricket', label: 'Cricket' },
       { value: '501', label: '501' },
       { value: 'atc', label: 'Around the clock' }
-    ], local.mode, function (v) { local.mode = v; }));
+    ], local.mode, function (v) { local.mode = v; st.mode = local.mode; if (typeof el !== 'undefined' && el.modalTitle) el.modalTitle.textContent = local.mode === 'cricket' ? 'Nouvelle partie : Cricket' : local.mode === '501' ? 'Nouvelle partie : 501' : 'Nouvelle partie : Around the clock'; }));
 
     openModal({
-      title: 'Nouvelle partie : jeu',
+      title: 'Nouvelle partie',
       body: body,
       buttons: [
         { label: 'Annuler', className: '', close: true },
@@ -1548,7 +1548,7 @@
     }
 
     openModal({
-      title: st.mode === '501' ? 'Nouvelle partie : options' : 'Nouvelle partie : variante',
+      title: st.mode === 'cricket' ? 'Nouvelle partie : Cricket - ' + st.variant : st.mode === '501' ? 'Nouvelle partie : 501 - options' : 'Nouvelle partie : Around the clock',
       body: body,
       buttons: [
         { label: 'Retour', className: '', close: false, onClick: function () { openStep1(); } },
