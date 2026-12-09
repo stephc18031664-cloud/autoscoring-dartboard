@@ -1,111 +1,119 @@
-# Autoscoring — comptage automatique de fléchettes
+# Autoscoring Vocale — comptage des fléchettes à la voix
 
-Application web (PWA) qui compte automatiquement les points d'une cible de fléchettes à
-partir de la caméra d'un iPhone fixé au-dessus de la cible.
+Application web (PWA) qui compte les points d'une partie de fléchettes en **annonçant ses
+fléchettes à voix haute** : plus de caméra, plus de calibration, plus de photo de référence.
+L'application répète ce qu'elle a compris, on confirme d'un mot, le tour est enregistré.
 
 - **Site publié :** <https://stephc18031664-cloud.github.io/autoscoring-dartboard/>
 - **Dépôt :** <https://github.com/stephc18031664-cloud/autoscoring-dartboard> (branche `principal`, branche par défaut et source GitHub Pages)
 - **Coût :** zéro (GitHub Pages + code statique, aucun serveur, aucune clé d'API).
 - **Public visé :** iPhone 13 / Safari iOS 16+, installation sur l'écran d'accueil.
 
-> Toutes les données (calibration, photo de référence, réglages) restent **sur l'appareil**,
-> dans le `localStorage` du navigateur. Aucune image n'est envoyée sur un serveur.
+> Les parties, les réglages et les noms des joueurs restent **sur l'appareil**, dans le
+> `localStorage` du navigateur. L'application n'envoie aucune donnée. La **reconnaissance
+> vocale** est celle du navigateur : sur iPhone, c'est Apple qui transcrit l'audio, ce qui
+> demande une connexion Internet (voir « Limites connues »).
+
+> La version caméra est conservée sur la branche `camera-version` du dépôt.
 
 ---
 
 ## 1. Ce que fait l'application
 
-1. **Caméra** — flux arrière plein écran (`facingMode: "environment"`, `playsinline`),
-   message clair en cas de refus de permission.
-2. **Calibration** — l'utilisateur touche 4 points du double extérieur (haut, bas, gauche,
-   droite). Une **homographie** redresse la vue : la cible devient un cercle parfait centré.
-   La calibration est enregistrée dans `localStorage` et reste valable tant que l'iPhone
-   ne bouge pas. Un bouton permet de la réinitialiser ou de la refaire.
-3. **Image de référence** — photo de la cible vide, prise après calibration. Elle sert de
-   base de comparaison pour la détection.
-4. **Détection** — comparaison pixel à pixel avec la référence (différence absolue,
-   seuillage, nettoyage morphologique, composantes connexes). La pointe de chaque fléchette
-   est le point de la zone détectée le plus proche du centre de la cible.
-5. **Score** — conversion pixels → secteurs avec les rayons officiels de la cible.
-6. **Correction manuelle** — chaque fléchette peut être modifiée ou supprimée ; on peut en
-   ajouter une en touchant la cible redressée. Bouton « Annuler » pour le dernier lancer.
-7. **Joueurs** — 1 à 8 joueurs, noms, ordre de jeu, tour par tour.
-8. **Modes de jeu** — 501, Cricket (classique, Cut-throat, No Score), Around the clock.
-9. **Interface** — portrait et paysage, sans défilement horizontal, adaptée à l'iPhone 13.
-10. **PWA** — `manifest.webmanifest` + icônes, ajout à l'écran d'accueil depuis Safari.
+1. **Écoute** — après un appui unique (obligatoire : Safari exige un geste pour autoriser le
+   micro), l'application écoute en continu à chaque tour, avec la reconnaissance vocale du
+   navigateur (`webkitSpeechRecognition`, langue `fr-FR`).
+2. **Compréhension** — on annonce les fléchettes dans l'ordre : « 20, 18, triple 12 ».
+   Les mots français et anglais sont acceptés (voir le vocabulaire, section 5).
+3. **Relecture** — dès que les 3 fléchettes sont comprises, l'application les répète :
+   « Vous avez annoncé 20, 18 et triple 12. 74 points. C'est correct ? »
+4. **Confirmation** — répondre « oui » (ou « correct », « ok », « exact »), ou appuyer sur
+   **Valider le tour**. Répondre « non » efface le tour et redemande les fléchettes.
+5. **Repli** — si la phrase n'est pas comprise deux fois de suite, la grille de saisie
+   manuelle s'ouvre automatiquement. Les boutons **Ajouter**, **Corriger** et **Annuler**
+   restent disponibles à tout moment.
+6. **Joueurs** — 1 à 8 joueurs, noms, ordre de jeu, tour par tour. Le joueur courant est
+   connu : **pas besoin de dire son nom**.
+7. **Modes de jeu** — 501 (double-out par défaut), Cricket (classique, Cut-throat, No Score),
+   Around the clock.
+8. **Interface** — portrait et paysage, sans défilement horizontal, adaptée à l'iPhone 13.
+9. **PWA** — `manifest.webmanifest` + icônes, ajout à l'écran d'accueil depuis Safari.
 
 ---
 
-## 2. Montage physique
+## 2. Vocabulaire compris
+
+| On dit | Résultat |
+|---|---|
+| `20`, `18`, `5`… ou `vingt`, `dix-huit`… | simple : 20, 18, 5 points |
+| `double 16`, `double seize` | double : 32 points |
+| `triple 20`, `triple vingt` | triple : 60 points |
+| `bull`, `bull's eye`, `cinquante` | bull central : 50 points |
+| `demi-bull`, `demie-bulle`, `25` | petit bull : 25 points |
+| `zéro`, `raté`, `manqué`, `refus`, `hors cible`, `à côté` | fléchette sans point : 0 |
+| `oui`, `correct`, `ok`, `yes`, `exact` | confirmation du tour |
+| `non`, `recommence`, `erreur` | efface le tour et redemande |
+
+- Les nombres peuvent être dits en chiffres ou en mots. Les mots parasites (« j'ai marqué »,
+  « et puis ») sont ignorés.
+- **Limite connue :** « vingt et un » est entendu comme deux fléchettes (20 puis 1). Pour 21,
+  dites « vingt-un » ou saisissez la fléchette avec « Ajouter ».
+- Si une fléchette manque, l'application demande la suite : la dernière n'est **pas**
+  comptée 0 d'office.
+
+Exemple complet :
 
 ```
-        iPhone (paysage, fixé, stable)
-              \\  ~10-15° vers le bas
-               \\
-        ┌───────\\────────┐
-        │                 │   cible à ~70 cm
-        │     ◎  cible    │   du centre de l'objectif
-        │                 │
-        └─────────────────┘
+Joueur : « triple 20, 5 et double 18 »
+App     : « Vous avez annoncé triple 20, 5 et double 18. 101 points. C'est correct ? »
+Joueur : « oui »
+App     : « Au tour de Joueur 2. J'écoute : annoncez vos fléchettes. »
 ```
-
-- iPhone **fixé solidement** (bras, trépied, support mural), objectif à **~70 cm** du centre
-  de la cible, **en paysage**, légèrement incliné vers le bas (**10 à 15°**).
-- Éclairage **constant** : la détection compare la scène à la photo de référence. Éviter les
-  ombres mouvantes, le soleil direct qui varie, ou une lampe qui bouge.
-- La cible est une cible standard : double extérieur Ø 340 mm, bull central, triple et double
-  aux dimensions officielles.
-- Une fois calibré, **ne plus toucher l'iPhone**. Si on le déplace, il faut refaire
-  calibration + photo de référence.
 
 ---
 
 ## 3. Installation sur l'iPhone
 
-1. Ouvrir <https://stephc18031664-cloud.github.io/autoscoring-dartboard/> dans **Safari**
-   (pas Chrome : sur iOS, seul Safari autorise l'ajout à l'écran d'accueil avec caméra).
+1. Ouvrir <https://stephc18031664-cloud.github.io/autoscoring-dartboard/> dans **Safari**.
 2. Bouton **Partager** → **Sur l'écran d'accueil** → **Ajouter**.
-3. Lancer l'app depuis l'icône. Elle s'ouvre en plein écran.
-4. Au premier lancement, accepter l'accès à la **caméra** quand Safari le demande.
-   - La caméra exige **HTTPS** (c'est le cas sur GitHub Pages) et une **action de
-     l'utilisateur** : c'est pour cela que le flux démarre au clic sur « Démarrer ».
+3. Lancer l'app depuis l'icône : elle s'ouvre en plein écran.
+4. Démarrer une partie, puis appuyer une fois sur **Activer la voix** et accepter le micro.
+   - Le micro exige **HTTPS** (c'est le cas sur GitHub Pages) et une **action de
+     l'utilisateur** : c'est pour cela que l'écoute démarre sur un appui.
+   - Ensuite, l'application relance l'écoute toute seule à chaque tour.
+5. Parler à **30–50 cm** de l'iPhone, en direction du micro, sans couvrir le bas de l'appareil.
 
-> Si l'app est ouverte dans un onglet Safari classique, tout fonctionne aussi ; l'ajout à
-> l'écran d'accueil sert surtout à avoir un affichage plein écran et un accès rapide.
-
----
-
-## 4. Procédure de test sur iPhone
-
-1. **Installer** l'app (section 3) et l'ouvrir.
-2. **Démarrer** → autoriser la caméra. Vérifier que l'image est nette et que la cible est
-   entièrement visible.
-3. **Calibrer** : suivre les 4 étapes (haut, bas, gauche, droite du double extérieur).
-   Vérifier sur l'aperçu redressé que le cercle de la cible coïncide avec le gabarit affiché.
-   Si ce n'est pas le cas, refaire la calibration (bouton « Recommencer »).
-4. **Photo de référence** : retirer toutes les fléchettes, puis appuyer sur
-   « Prendre la photo de référence ». Attendre la confirmation.
-5. **Nouvelle partie** : choisir le mode, le nombre de joueurs et les noms.
-6. **Lancer une fléchette**, puis appuyer sur **« Lancer détection »**.
-   - La fléchette doit apparaître avec son score (ex. `T20`).
-   - Sinon : ajuster la **sensibilité** dans les réglages, ou corriger à la main.
-7. **Corriger** si besoin : toucher une fléchette du tour pour la modifier ou la supprimer,
-   toucher une case vide pour en ajouter une, ou toucher la cible redressée avec « Ajouter »
-   pour placer une fléchette manuellement.
-8. **Valider le tour**. Vérifier que le score du joueur évolue correctement.
-9. Tester **Annuler** (dernier lancer), **Nouvelle partie**, puis passer l'iPhone en
-   **paysage** et vérifier qu'il n'y a pas de défilement horizontal.
+> Si, dans l'application installée, le micro ne démarre pas, ouvrir la page dans un onglet
+> Safari classique : tout y fonctionne aussi.
 
 ---
 
-## 5. Modes de jeu et règles retenues
+## 4. Procédure de test
 
-Les règles ci-dessous sont celles implémentées. En cas d'ambiguïté, l'option la plus
-courante a été retenue ; elle est signalée quand elle mérite de l'être.
+1. **Installer** l'app (section 3) et démarrer une partie de 501 à 2 joueurs.
+2. Appuyer sur **Activer la voix**, autoriser le micro.
+3. Annoncer « 20, 18, triple 12 ». Vérifier que les trois fléchettes apparaissent
+   (`20`, `18`, `T12`) et que la relecture annonce **74 points**.
+4. Répondre « oui ». Vérifier que le score du joueur passe de 501 à 427 et que le tour
+   passe au joueur suivant, annoncé à voix haute.
+5. Tester « non » : annoncer des fléchettes, dire « non », vérifier que le tour est effacé.
+6. Tester le repli : enchaîner deux phrases incompréhensibles ; la grille de saisie
+   manuelle doit s'ouvrir.
+7. Tester **Redire**, **Annuler**, **Corriger**, **Ajouter**.
+8. Passer l'iPhone en **paysage** : pas de défilement horizontal, boutons accessibles.
+9. Utiliser le bouton **Valider le tour** à la place de la voix : il doit fonctionner aussi.
+
+---
+
+## 5. Règles des modes de jeu
+
+Les règles ci-dessous sont celles implémentées (inchangées par rapport à la version caméra).
+En cas d'ambiguïté, l'option la plus courante a été retenue.
 
 ### 5.1 501
 
-- Chaque joueur part de **501** (valeur réglable), retire les points de ses fléchettes.
+- Chaque joueur part de **501** (valeur réglable : 301, 501, 701), retire les points de ses
+  fléchettes.
 - **Double-out obligatoire par défaut** (option pour le désactiver) : la dernière fléchette
   doit être un **double** ou le **bull central (50)**.
 - **Dépassement** (score < 0) ou arrivée à **1** avec double-out → **tour annulé** : le score
@@ -114,7 +122,7 @@ courante a été retenue ; elle est signalée quand elle mérite de l'être.
 - **Choix retenu :** arriver exactement à 0 sans double alors que le double-out est actif
   est un **dépassement** (tour annulé), conformément à la règle standard.
 
-### 5.2 Cricket (mode par défaut)
+### 5.2 Cricket
 
 Numéros : **15, 16, 17, 18, 19, 20 et le bull**.
 
@@ -145,53 +153,26 @@ Numéros : **15, 16, 17, 18, 19, 20 et le bull**.
 
 ### 5.4 Zones sans score
 
-Une fléchette hors de la cible (ou hors du double extérieur) vaut **0 point**. Elle compte
-comme une fléchette lancée (elle consomme un lancer du tour).
+Une fléchette annoncée « zéro », « raté », « manqué » ou « refus » vaut **0 point**. Elle
+compte comme une fléchette lancée (elle consomme un lancer du tour).
 
 ---
 
-## 6. Calibration et géométrie
-
-La cible est modélisée dans un repère **normalisé** :
-
-- centre `(0, 0)`, rayon du **double extérieur** = `1` ;
-- rayons officiels (mm) : double ext. 170, double int. 162, triple ext. 107,
-  triple int. 99, petit bull 15,9, bull central 6,35 ;
-- secteurs de 18°, le **20 en haut**, sens **horaire** :
-  `20 1 18 4 13 6 10 15 2 17 3 19 7 16 8 11 14 9 12 5`.
-
-La calibration demande 4 points : **haut, bas, gauche, droite** du double extérieur.
-Ces 4 points sont les images de 4 points connus de la cible ; ils déterminent une
-**homographie** unique (8 inconnues, 8 équations) qui redresse la vue. La vue redressée est
-un carré de 640 × 640 px (rendu) dans lequel la cible est un cercle centré.
-
-Trois réglages permettent d'absorber une calibration légèrement décalée :
-
-- **échelle des rayons** (± 10 %) ;
-- **décalage du centre** en X et Y (± 40 px dans le repère 1000 × 1000) ;
-- **sensibilité de détection** (seuil de différence, 10 à 80).
-
-Les valeurs par défaut sont dans `js/scoring.js` (`RATIOS`) et `js/app.js` (`DEFAULT_SETTINGS`).
-
----
-
-## 7. Architecture
+## 6. Architecture
 
 ```
-index.html                 interface (vues Accueil / Caméra / Partie)
+index.html                 interface (vues Accueil / Partie)
 manifest.webmanifest       manifeste PWA
 sw.js                      service worker (cache hors-ligne)
 css/style.css              styles (portrait + paysage, safe-area iOS)
 js/app.js                  orchestration, interface, état de la partie
-js/camera.js               accès caméra (getUserMedia)
-js/calibration.js          homographie, redressement, sauvegarde
-js/detection.js            différence d'images, composantes, pointes
-js/opencv-worker.js        chargement d'OpenCV.js hors du thread principal
-js/scoring.js              secteurs et conversion pixels → score
+js/voice-parse.js          analyse de la phrase dite (pur, testable)
+js/voice-session.js        reconnaissance vocale + synthèse (navigateur)
+js/scoring.js              fléchettes, libellés, totaux
 js/games/501.js            moteur 501
 js/games/cricket.js        moteur Cricket (+ Cut-throat, No Score)
 js/games/aroundtheclock.js moteur Around the clock
-tests/scoring.test.html    tests navigateur (scoring + moteurs de jeu)
+tests/scoring.test.html    tests navigateur
 tests/harness.js           mini-harnais de test (navigateur + Node)
 tests/cases.js             cas de test partagés navigateur / Node
 tests/run-node.js          exécution des tests sans navigateur
@@ -202,27 +183,24 @@ assets/icons/              icônes 180 / 192 / 512 px
 
 **Aucune étape de build** : les fichiers sont servis tels quels par GitHub Pages.
 Les modules sont des scripts classiques (pas de bundler) exposant un objet global
-(`Scoring`, `Calibration`, `Detection`, `Games`). Ils sont aussi exportables en CommonJS
+(`Scoring`, `VoiceParse`, `VoiceSession`, `Games`). Ils sont aussi exportables en CommonJS
 pour les tests Node.
 
-### Bibliothèque de vision
+### Analyse vocale
 
-**OpenCV.js** est chargé depuis un CDN officiel :
+`js/voice-parse.js` ne dépend d'aucune API du navigateur : il transforme un texte en
+fléchettes, produit la phrase de relecture et reconnaît « oui » / « non ». C'est ce module
+qui est couvert par les tests automatiques.
 
-```
-https://docs.opencv.org/4.x/opencv.js
-```
-
-Il est chargé **à la demande** (au premier lancement d'une partie) et **dans un Web Worker**,
-car il pèse environ 9 Mo : le thread principal n'est jamais bloqué, l'interface reste fluide.
-L'application ne dépend pas de son chargement : si OpenCV.js est disponible, il est utilisé
-pour les opérations morphologiques et l'étiquetage des composantes ; sinon, un pipeline
-**JavaScript pur** équivalent prend le relais. Ce choix garantit que l'app reste utilisable
-même si le CDN est lent ou indisponible sur le réseau local. Voir la section « Limites connues ».
+`js/voice-session.js` enveloppe `webkitSpeechRecognition` et `speechSynthesis` :
+- démarrage uniquement après un geste (exigence Safari) ;
+- relance automatique de l'écoute à chaque tour ;
+- micro coupé pendant les annonces vocales (sinon l'app s'entend elle-même) ;
+- messages lisibles pour les erreurs (`not-allowed`, `no-speech`, `network`, etc.).
 
 ---
 
-## 8. Développement et tests
+## 7. Développement et tests
 
 Servir le dossier avec n'importe quel serveur statique :
 
@@ -230,18 +208,19 @@ Servir le dossier avec n'importe quel serveur statique :
 npx serve .
 # ou
 python -m http.server 8080
+# ou, sans dépendance :
+node tools/serve.js
 ```
 
 Puis ouvrir `http://localhost:8080/`.
 
 Tests :
 
-- **Navigateur :** ouvrir `tests/scoring.test.html` (ou en ligne
-  `…/tests/scoring.test.html`). La page exécute les cas et affiche le résultat.
-- **Node :** `node tests/run-node.js` (aucune dépendance).
+- **Navigateur :** ouvrir `tests/scoring.test.html`.
+- **Node :** `node tests/run-node.js` (aucune dépendance, 61 tests).
 
-La caméra n'est **pas** nécessaire pour les tests : `scoring.js` et les moteurs de jeu sont
-indépendants de la caméra.
+La reconnaissance vocale n'est **pas** nécessaire pour les tests : l'analyseur et les
+moteurs de jeu sont indépendants du micro.
 
 Régénérer les icônes (facultatif, une seule fois) :
 
@@ -251,39 +230,24 @@ node tools/make-icons.js
 
 ---
 
-## 9. Limites connues
+## 8. Limites connues
 
-### Détection
+### Reconnaissance vocale
 
-- La détection compare chaque image à la **photo de référence**. Elle est sensible aux
-  **variations d'éclairage** (soleil, lampe qui bouge, ombres), aux reflets et à une cible
-  peu contrastée. En cas de doute, refaire la référence dans les mêmes conditions de lumière.
-- Les **fléchettes fines et sombres** sur un fond sombre, les **pointes très courtes** ou les
-  fléchettes **groupées** (zones qui se touchent) peuvent être fusionnées ou manquées.
-  Le réglage de **sensibilité** et la correction manuelle servent de rattrapage.
-- La détection renvoie les fléchettes **présentes dans l'image**, pas leur ordre d'arrivée.
-  Les trois fléchettes d'un tour sont donc traitées ensemble ; l'ordre affiché suit la
-  distance au centre.
-- La précision dépend de la calibration : un double extérieur mal pointé fausse tous les
-  rayons. Vérifier le gabarit sur l'aperçu redressé avant de valider.
-- Il faut **retirer les fléchettes** avant de reprendre une nouvelle photo de référence.
-- L'image est analysée en **640 × 640** après redressement : sur une cible vue de loin, un
-  secteur peut faire seulement quelques pixels de large.
-
-### Caméra et navigateur
-
-- La caméra exige **HTTPS** et **Safari sur iOS**. Un onglet HTTP local ne permet pas
-  `getUserMedia` (l'app affiche alors un message explicite).
-- L'application a été **développée et testée en navigateur de bureau** (interface, scoring,
-  moteurs de jeu, tests automatiques). La détection réelle **n'a pas pu être validée sur un
-  iPhone physique** dans cet environnement : la procédure de la section 4 reste à dérouler.
-- Si la caméra ne répond pas (fenêtre d'autorisation ignorée), l'écran « Démarrage… » propose
-  un bouton **Annuler** ; un watchdog coupe de toute façon au bout de 25 s.
-- Le script **OpenCV.js** (~9 Mo) est téléchargé depuis le CDN officiel au premier lancement
-  d'une partie. Sans réseau, le pipeline JavaScript pur est utilisé. Le CDN n'est pas mis en
-  cache par le service worker (seule l'application l'est).
-- Le rendu est optimisé pour l'**iPhone 13** (390 × 844 et 844 × 390). D'autres tailles
-  d'écran restent utilisables, mais n'ont pas été testées une par une.
+- **Connexion requise sur iPhone.** Safari envoie l'audio à Apple pour le transcrire. Sans
+  réseau, la voix ne fonctionne pas : utiliser **Ajouter**.
+- **Application installée :** le comportement du micro en PWA iOS peut varier selon les
+  versions. Le bouton **Activer la voix** redémarre l'écoute ; si rien ne démarre, ouvrir la
+  page dans Safari.
+- La reconnaissance est **mono-locuteur** et sensible au bruit : un bar bruyant, une TV ou
+  de la musique dégradent la compréhension. Parler distinctement, à 30–50 cm.
+- Les mots sont interprétés **dans l'ordre annoncé** : c'est cet ordre qui est enregistré
+  (une fléchette annoncée en dernier compte comme la dernière du tour, utile pour le
+  double-out).
+- L'écoute s'arrête pendant les annonces de l'application (relecture, joueur suivant), puis
+  reprend automatiquement.
+- Après **deux incompréhensions de suite**, la grille de saisie manuelle s'ouvre.
+- Pas de nom à annoncer : l'application sait quel joueur est en cours.
 
 ### Modes de jeu
 
@@ -300,12 +264,12 @@ node tools/make-icons.js
 
 ### PWA
 
-- L'application fonctionne hors-ligne après le premier chargement (app shell en cache).
+- L'application fonctionne hors-ligne après le premier chargement (app shell en cache),
+  **sauf la reconnaissance vocale** qui dépend du service d'Apple.
 - Sur iOS, l'installation passe obligatoirement par **Partager → Sur l'écran d'accueil** ;
   il n'y a pas d'invite automatique.
 - La mise à jour du service worker est immédiate (`skipWaiting`), mais Safari peut conserver
   l'ancienne version quelques instants : fermer puis rouvrir l'app en cas de doute.
 - **Publication :** une seule branche, `principal`. Elle est à la fois la branche par défaut
   du dépôt et la source de GitHub Pages (`Deploy from a branch` → `principal` / `(root)`).
-  Il suffit donc de pousser `principal` : le site se reconstruit tout seul, sans étape de build.
-  L'ancienne branche `main` n'est plus utilisée.
+  Il suffit donc de pousser `principal` : le site se reconstruit tout seul, sans étape build.

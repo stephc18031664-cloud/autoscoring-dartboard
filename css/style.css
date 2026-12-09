@@ -181,153 +181,6 @@ img { max-width: 100%; }
 
 .home-foot { color: #5f6f8d; font-size: .76rem; margin-top: 6px; }
 
-/* ----------------------------- Caméra ----------------------------- */
-
-#view-camera { background: #000; }
-
-#video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  background: #000;
-  z-index: 0;
-}
-
-.calib-overlay {
-  position: absolute;
-  z-index: 2;
-  touch-action: none;
-  cursor: crosshair;
-}
-
-.topbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: calc(8px + var(--safe-t)) calc(10px + var(--safe-r)) 8px calc(10px + var(--safe-l));
-  min-height: 52px;
-}
-
-.topbar-overlay {
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  z-index: 6;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, .72), rgba(0, 0, 0, 0));
-}
-
-.cam-status {
-  flex: 1;
-  text-align: center;
-  font-size: .86rem;
-  color: #dfe7f6;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, .8);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cam-bottom {
-  position: absolute;
-  left: 0; right: 0; bottom: 0;
-  z-index: 6;
-  display: flex;
-  gap: 8px;
-  padding: 12px calc(12px + var(--safe-r)) calc(12px + var(--safe-b)) calc(12px + var(--safe-l));
-  background: linear-gradient(to top, rgba(0, 0, 0, .82), rgba(0, 0, 0, 0));
-}
-
-.cam-bottom .btn { flex: 1; font-size: .84rem; padding-left: .4em; padding-right: .4em; }
-
-.calib-banner {
-  position: absolute;
-  top: calc(62px + var(--safe-t));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 7;
-  width: min(94%, 460px);
-  background: rgba(10, 14, 23, .92);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  backdrop-filter: blur(8px);
-}
-
-#calib-text { font-size: .95rem; font-weight: 600; }
-.calib-banner-actions { display: flex; gap: 8px; justify-content: center; }
-
-.calib-preview-wrap {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  background: rgba(0, 0, 0, .9);
-  padding: calc(10px + var(--safe-t)) 10px calc(10px + var(--safe-b));
-}
-
-#calib-preview {
-  width: min(92vw, 62vh, 560px);
-  height: auto;
-  aspect-ratio: 1 / 1;
-  border-radius: var(--radius);
-  background: #000;
-}
-
-.calib-preview-hint { color: var(--muted); font-size: .85rem; }
-
-.cam-busy {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  background: rgba(6, 9, 15, .9);
-  text-align: center;
-  padding: 24px;
-}
-
-.spinner {
-  width: 38px; height: 38px;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, .15);
-  border-top-color: var(--accent);
-  animation: spin .9s linear infinite;
-}
-
-@keyframes spin { to { transform: rotate(360deg); } }
-
-.cam-error {
-  position: absolute;
-  inset: 0;
-  z-index: 9;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 28px;
-  background: rgba(6, 9, 15, .96);
-  text-align: center;
-}
-
-.cam-error h2 { font-size: 1.25rem; }
-.cam-error p { color: var(--muted); max-width: 34rem; }
-.cam-error-actions { display: flex; gap: 10px; margin-top: 8px; }
-
-/* ----------------------------- Partie ----------------------------- */
-
 #view-game { background: var(--bg); }
 
 .game-topbar {
@@ -355,72 +208,60 @@ img { max-width: 100%; }
   overflow: hidden;
 }
 
-.board-pane {
+.voice-pane {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-height: 0;
-  flex: 0 1 auto;
-}
-
-.board-wrap {
-  position: relative;
   flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #05080f;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  overflow: hidden;
 }
 
-#board-canvas, #dart-layer {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-
-#dart-layer { z-index: 2; touch-action: none; }
-
-.board-placeholder {
-  position: absolute;
-  inset: 0;
+.voice-hero {
+  flex: 1 1 auto;
+  min-height: 140px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 10px;
+  padding: 16px 14px;
   text-align: center;
-  padding: 18px;
-  color: var(--muted);
-  z-index: 1;
-}
-
-.board-placeholder .muted { font-size: .82rem; color: #5f6f8d; }
-
-.board-badge {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 3;
-  padding: 4px 9px;
-  border-radius: 999px;
-  font-size: .72rem;
-  font-weight: 700;
-  background: rgba(10, 14, 23, .82);
+  background: radial-gradient(120% 120% at 50% 0%, rgba(59, 130, 246, .16), transparent 70%);
   border: 1px solid var(--line);
-  color: var(--accent);
-  pointer-events: none;
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color .2s, box-shadow .2s;
 }
 
-.board-toolbar { display: flex; gap: 8px; flex: none; }
-.board-toolbar .btn { flex: 1; }
+.game.is-listening .voice-hero {
+  border-color: rgba(59, 130, 246, .6);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, .35) inset;
+}
+
+.voice-status {
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.32;
+  max-width: 34ch;
+}
+
+.game.is-listening .voice-status { color: var(--accent); }
+
+.voice-transcript {
+  font-size: .92rem;
+  font-style: italic;
+  color: var(--accent);
+  min-height: 1.2em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-support { font-size: .72rem; color: var(--muted); max-width: 48ch; }
+
+.voice-toolbar { display: flex; gap: 8px; flex: none; }
+.voice-toolbar .btn { flex: 1; }
 
 .score-pane {
   flex: 1 1 auto;
@@ -768,11 +609,15 @@ body[data-screen="game"] .toast {
     padding-bottom: calc(6px + var(--safe-b));
   }
 
-  .board-pane {
-    flex: 0 0 auto;
-    width: min(52%, 420px);
+  .voice-pane {
+    flex: 1 1 54%;
     height: 100%;
   }
+
+  .voice-hero { min-height: 0; padding: 10px; gap: 6px; }
+  .voice-status { font-size: .98rem; }
+  .voice-support { display: none; }
+  .voice-toolbar .btn { min-height: 40px; font-size: .9rem; }
 
   .score-pane {
     flex: 1 1 auto;
@@ -818,17 +663,17 @@ body[data-screen="game"] .toast {
 
 @media (min-width: 900px) and (orientation: landscape) {
   .game-grid { flex-direction: row; gap: 12px; }
-  .board-pane { flex: 0 0 auto; width: min(50%, 560px); height: 100%; }
+  .voice-pane { flex: 1 1 46%; height: 100%; }
   .score-pane { flex: 1 1 auto; height: 100%; }
   .scoreboard { flex: 1 1 auto; }
 }
 
-/* Petits écrans en portrait : la cible garde une taille raisonnable,
+/* Petits écrans en portrait : le panneau vocal garde une taille raisonnable,
    et la colonne de score défile sans pousser les boutons hors écran. */
 @media (orientation: portrait) {
   .game-grid { overflow: hidden; }
-  .board-pane { flex: 0 0 auto; }
-  .board-wrap { flex: 0 0 auto; aspect-ratio: 1 / 1; max-height: 34vh; min-height: 170px; }
+  .voice-pane { flex: 0 0 auto; }
+  .voice-hero { flex: 0 0 auto; max-height: 30vh; min-height: 150px; }
   .score-pane { flex: 1 1 auto; min-height: 0; }
   .scoreboard { flex: 1 1 auto; min-height: 56px; }
   .turn-hint { display: none; }

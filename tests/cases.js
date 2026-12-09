@@ -387,97 +387,84 @@
     });
   }
 
-  /* ----------------------------- Calibration ----------------------------- */
+  /* ----------------------------- Voix ----------------------------- */
 
-  function calibrationTests(t, api) {
-    var Calibration = api.Calibration;
+  function voiceTests(t, api) {
+    var V = api.VoiceParse;
 
-    t.test('homographie : identité', function () {
-      var pts = [
-        { x: 0, y: 0 }, { x: 0, y: 100 }, { x: 100, y: 0 }, { x: 100, y: 100 }
-      ];
-      var H = Calibration.computeHomography(pts, pts);
-      t.ok(H, 'matrice calculée');
-      var p = Calibration.apply(H, 42, 77);
-      t.ok(Math.abs(p.x - 42) < 1e-6 && Math.abs(p.y - 77) < 1e-6, 'point inchangé');
+    function labels(text) {
+      return V.parse(text).darts.map(function (d) { return d.label; });
+    }
+
+    t.test('voix : trois simples annoncés', function () {
+      t.deepEqual(labels('20, 18, triple 12'), ['20', '18', 'T12']);
     });
 
-    t.test('homographie : mise à l’échelle', function () {
-      var from = [
-        { x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 0 }, { x: 1, y: 1 }
-      ];
-      var to = [
-        { x: 0, y: 0 }, { x: 0, y: 100 }, { x: 100, y: 0 }, { x: 100, y: 100 }
-      ];
-      var H = Calibration.computeHomography(from, to);
-      var p = Calibration.apply(H, 0.5, 0.5);
-      t.ok(Math.abs(p.x - 50) < 1e-6 && Math.abs(p.y - 50) < 1e-6);
+    t.test('voix : total de la phrase d’exemple (20 + 18 + 36)', function () {
+      t.equal(V.totalOf(V.parse('20, 18, triple 12').darts), 74);
     });
 
-    t.test('homographie : inverse', function () {
-      var from = [
-        { x: 10, y: 20 }, { x: 30, y: 25 }, { x: 15, y: 60 }, { x: 55, y: 70 }
-      ];
-      var to = [
-        { x: 0, y: 0 }, { x: 0, y: 200 }, { x: 200, y: 0 }, { x: 200, y: 200 }
-      ];
-      var H = Calibration.computeHomography(from, to);
-      var Hinv = Calibration.invert3x3(H);
-      var p = Calibration.apply(H, 25, 40);
-      var q = Calibration.apply(Hinv, p.x, p.y);
-      t.ok(Math.abs(q.x - 25) < 1e-6 && Math.abs(q.y - 40) < 1e-6);
+    t.test('voix : mots français', function () {
+      t.deepEqual(labels('vingt, dix-huit, triple douze'), ['20', '18', 'T12']);
     });
 
-    t.test('calibration : points canoniques', function () {
-      var size = 640;
-      var canon = Calibration.canonicalPoints(size);
-      t.equal(canon.center.x, 320);
-      t.equal(canon.center.y, 320);
-      var cal = Calibration.create(canon.points, size);
-      var center = Calibration.apply(cal.HImgToRect, 320, 320);
-      t.ok(Math.abs(center.x - 320) < 1e-6 && Math.abs(center.y - 320) < 1e-6,
-        'le centre reste au centre');
-      var top = Calibration.apply(cal.HImgToRect, canon.points[0].x, canon.points[0].y);
-      t.ok(Math.abs(top.x - canon.points[0].x) < 1e-6 && Math.abs(top.y - canon.points[0].y) < 1e-6,
-        'le haut reste en haut');
+    t.test('voix : multiplicateurs anglais', function () {
+      t.deepEqual(labels('triple 20 double 16'), ['T20', 'D16']);
     });
 
-    t.test('calibration : le redressement utilise la matrice redressé → image', function () {
-      var W = 800, H = 450, size = 640;
-      var src = new Uint8ClampedArray(W * H * 4);
-      var x, y, i;
-      for (y = 0; y < H; y++) {
-        for (x = 0; x < W; x++) {
-          i = (y * W + x) * 4;
-          src[i] = 90; src[i + 1] = 90; src[i + 2] = 90; src[i + 3] = 255;
-        }
-      }
-      // Pastille jaune au centre exact de l'image : elle doit se retrouver au centre du carré.
-      for (y = H / 2 - 10; y < H / 2 + 10; y++) {
-        for (x = W / 2 - 10; x < W / 2 + 10; x++) {
-          i = (y * W + x) * 4;
-          src[i] = 255; src[i + 1] = 255; src[i + 2] = 0;
-        }
-      }
+    t.test('voix : bull et bull’s eye valent 50', function () {
+      t.equal(V.parse('bull').darts[0].points, 50);
+      t.equal(V.parse("bull's eye").darts[0].points, 50);
+      t.equal(V.parse('cinquante').darts[0].points, 50);
+    });
 
-      var pts = [
-        { x: 400, y: 60 }, { x: 400, y: 390 }, { x: 140, y: 225 }, { x: 660, y: 225 }
-      ];
-      var cal = Calibration.create(pts, size, W, H);
-      var out = new Uint8ClampedArray(size * size * 4);
-      Calibration.warp(src, W, H, cal.HRectToImg, out, size);
+    t.test('voix : demi-bull vaut 25', function () {
+      t.equal(V.parse('demi-bull').darts[0].points, 25);
+      t.equal(V.parse('demie bulle').darts[0].points, 25);
+      t.equal(V.parse('25').darts[0].points, 25);
+    });
 
-      var black = 0;
-      for (i = 0; i < out.length; i += 4) {
-        if (out[i] + out[i + 1] + out[i + 2] === 0) black++;
-      }
-      t.ok(black / (size * size) < 0.02,
-        'le redressement ne produit pas de zones noires (vu ' + black + ' px)');
+    t.test('voix : zéro, raté, manqué, refus valent 0', function () {
+      ['zéro', 'raté', 'manqué', 'refus', 'hors cible'].forEach(function (w) {
+        t.equal(V.parse(w).darts[0].points, 0, w);
+      });
+    });
 
-      var centre = (size / 2) * size + (size / 2);
-      var o = centre * 4;
-      t.ok(out[o] > 200 && out[o + 1] > 200 && out[o + 2] < 60,
-        'le centre de l’image source reste au centre du carré');
+    t.test('voix : sans séparateurs entre les nombres', function () {
+      t.deepEqual(labels('20 5 1'), ['20', '5', '1']);
+    });
+
+    t.test('voix : dix-sept et dix-huit sont composés', function () {
+      t.deepEqual(labels('dix-sept et dix-huit'), ['17', '18']);
+    });
+
+    t.test('voix : limite à 3 fléchettes par défaut', function () {
+      t.equal(V.parse('1 2 3 4 5').darts.length, 3);
+      t.equal(V.parse('1 2 3 4 5', { maxDarts: 4 }).darts.length, 4);
+    });
+
+    t.test('voix : un mot inconnu est signalé', function () {
+      t.equal(V.parse('soixante').darts.length, 0);
+      t.equal(V.parse('soixante').errors.length, 1);
+    });
+
+    t.test('voix : multiplicateur sans numéro signalé', function () {
+      t.equal(V.parse('triple').errors.length, 1);
+    });
+
+    t.test('voix : relecture lisible', function () {
+      t.equal(V.announce(V.parse('12, double 11 et bull').darts), '12, double 11 et bull');
+    });
+
+    t.test('voix : confirmation oui / non', function () {
+      t.ok(V.isYes('oui c’est correct'));
+      t.ok(V.isYes('ok'));
+      t.ok(V.isNo('non, recommence'));
+      t.ok(!V.isYes('20 18 12'));
+    });
+
+    t.test('voix : les mots parasites sont ignorés', function () {
+      t.deepEqual(labels("j'ai marqué 20 et puis 5"), ['20', '5']);
     });
   }
 
@@ -485,7 +472,7 @@
 
   function register(t, api) {
     if (api.Scoring) scoringTests(t, api);
-    if (api.Calibration) calibrationTests(t, api);
+    if (api.VoiceParse) voiceTests(t, api);
     if (api.Games501) game501Tests(t, api);
     if (api.GamesCricket) cricketTests(t, api);
     if (api.GamesAroundTheClock) atcTests(t, api);

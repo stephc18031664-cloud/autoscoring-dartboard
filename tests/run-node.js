@@ -12,8 +12,7 @@ function safeRequire(p) {
 
 const api = {
   Scoring: safeRequire('../js/scoring.js'),
-  Calibration: safeRequire('../js/calibration.js'),
-  Detection: safeRequire('../js/detection.js'),
+  VoiceParse: safeRequire('../js/voice-parse.js'),
   Games501: safeRequire('../js/games/501.js'),
   GamesCricket: safeRequire('../js/games/cricket.js'),
   GamesAroundTheClock: safeRequire('../js/games/aroundtheclock.js')

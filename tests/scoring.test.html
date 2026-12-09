@@ -38,14 +38,14 @@
 <body>
 <main>
   <h1>Tests — Autoscoring</h1>
-  <p class="sub">Scoring, homographie et moteurs de jeu. Aucune caméra nécessaire.</p>
+  <p class="sub">Scoring, analyse vocale et moteurs de jeu. Aucun micro nécessaire.</p>
   <div id="summary">Exécution…</div>
   <div id="results"></div>
   <a class="back" href="../index.html">← Retour à l’application</a>
 </main>
 
 <script src="../js/scoring.js"></script>
-<script src="../js/calibration.js"></script>
+<script src="../js/voice-parse.js"></script>
 <script src="../js/games/501.js"></script>
 <script src="../js/games/cricket.js"></script>
 <script src="../js/games/aroundtheclock.js"></script>
@@ -55,7 +55,7 @@
   (function () {
     var api = {
       Scoring: window.Scoring,
-      Calibration: window.Calibration,
+      VoiceParse: window.VoiceParse,
       Games501: window.Games501,
       GamesCricket: window.GamesCricket,
       GamesAroundTheClock: window.GamesAroundTheClock
