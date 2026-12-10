@@ -1,9 +1,8 @@
 /* Service worker — cache de l'application pour un usage hors-ligne.
- * La reconnaissance vocale elle-même passe par le service d'Apple :
- * elle nécessite une connexion, le reste de l'application non. */
+ * Les requêtes vers le CDN (OpenCV.js) ne sont pas mises en cache ici. */
 'use strict';
 
-const CACHE_NAME = 'autoscoring-vocale-v1';
+const CACHE_NAME = 'autoscoring-v2-camera-voix';
 
 const APP_SHELL = [
   './',
@@ -11,6 +10,10 @@ const APP_SHELL = [
   './manifest.webmanifest',
   './css/style.css',
   './js/scoring.js',
+  './js/calibration.js',
+  './js/detection.js',
+  './js/camera.js',
+  './js/opencv-worker.js',
   './js/voice-parse.js',
   './js/voice-session.js',
   './js/games/501.js',
@@ -46,7 +49,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return; // hors origine : laissé au réseau
+  if (url.origin !== self.location.origin) return; // CDN : laissé au réseau
 
   if (request.mode === 'navigate') {
     event.respondWith(

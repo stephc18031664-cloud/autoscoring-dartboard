@@ -1,7 +1,7 @@
 {
-  "name": "Autoscoring Vocale — Fléchettes",
-  "short_name": "Autoscoring Vocale",
-  "description": "Comptage des fléchettes à la voix, sans caméra. 501, Cricket, Around the clock. 100 % local, hors ligne sauf la reconnaissance vocale.",
+  "name": "Autoscoring — Fléchettes",
+  "short_name": "Autoscoring",
+  "description": "Comptage automatique des fléchettes par la caméra de l'iPhone. 501, Cricket, Around the clock. 100 % local.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "./",

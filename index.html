@@ -2,8 +2,8 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <title>Autoscoring Vocale — Fléchettes</title>
-  <meta name="description" content="Comptage des fléchettes à la voix, sur iPhone. 501, Cricket, Around the clock. Aucune caméra, aucune donnée envoyée.">
+  <title>Autoscoring — Fléchettes</title>
+  <meta name="description" content="Comptage des fléchettes par caméra ou à la voix, sur iPhone. 501, Cricket, Around the clock.">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0a0e17">
   <meta name="color-scheme" content="dark">
@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Autoscoring Vocale">
+  <meta name="apple-mobile-web-app-title" content="Autoscoring">
 
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
@@ -27,15 +27,16 @@
       <div class="home-inner">
         <div class="brand">
           <img class="brand-logo" src="assets/icons/icon-192.png" alt="" width="96" height="96">
-          <h1>Autoscoring Vocale</h1>
-          <p class="brand-tag">Annoncez vos fléchettes à voix haute</p>
+          <h1>Autoscoring</h1>
+          <p class="brand-tag">Comptage automatique des fléchettes</p>
         </div>
 
         <div id="home-status" class="home-status" role="status"></div>
 
         <div class="home-actions">
-          <button id="btn-resume" class="btn btn-primary btn-xl" type="button" hidden>Reprendre la partie</button>
-          <button id="btn-home-newgame" class="btn btn-primary btn-xl" type="button">Nouvelle partie</button>
+          <button id="btn-start" class="btn btn-primary btn-xl" type="button">Démarrer la caméra</button>
+          <button id="btn-resume" class="btn" type="button" hidden>Reprendre la partie</button>
+          <button id="btn-home-newgame" class="btn" type="button">Nouvelle partie</button>
           <div class="home-row">
             <button id="btn-home-settings" class="btn" type="button">Réglages</button>
             <button id="btn-home-help" class="btn" type="button">Aide</button>
@@ -43,8 +44,53 @@
         </div>
 
         <p class="home-foot">
-          PWA · reconnaissance vocale du navigateur · aucune image, aucune donnée envoyée
+          PWA · caméra locale ou reconnaissance vocale du navigateur · aucune image envoyée
         </p>
+      </div>
+    </section>
+
+    <!-- ===================== CAMÉRA / CALIBRATION ===================== -->
+    <section id="view-camera" class="view camera" aria-label="Caméra">
+      <video id="video" playsinline autoplay muted></video>
+
+      <canvas id="calib-overlay" class="calib-overlay"></canvas>
+
+      <div id="calib-preview-wrap" class="calib-preview-wrap" hidden>
+        <canvas id="calib-preview"></canvas>
+        <p class="calib-preview-hint">Le gabarit doit coïncider avec la cible.</p>
+      </div>
+
+      <div id="cam-busy" class="cam-busy" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="cam-busy-text">Démarrage de la caméra…</p>
+        <button id="btn-cam-cancel" class="btn btn-ghost" type="button">Annuler</button>
+      </div>
+
+      <div id="cam-error" class="cam-error" hidden>
+        <h2>Caméra indisponible</h2>
+        <p id="cam-error-text"></p>
+        <div class="cam-error-actions">
+          <button id="btn-cam-retry" class="btn btn-primary" type="button">Réessayer</button>
+          <button id="btn-cam-offline" class="btn" type="button">Jouer sans caméra</button>
+          <button id="btn-cam-error-back" class="btn" type="button">Retour</button>
+        </div>
+      </div>
+
+      <header class="topbar topbar-overlay">
+        <button id="btn-cam-back" class="btn btn-ghost" type="button">‹ Retour</button>
+        <div id="cam-status" class="cam-status">Caméra</div>
+        <button id="btn-cam-settings" class="btn btn-ghost" type="button" aria-label="Réglages">⚙︎</button>
+      </header>
+
+      <div id="calib-banner" class="calib-banner" hidden>
+        <p id="calib-text"></p>
+        <div id="calib-actions" class="calib-banner-actions"></div>
+      </div>
+
+      <div id="cam-bottom" class="cam-bottom">
+        <button id="btn-calibrate" class="btn" type="button">Calibrer</button>
+        <button id="btn-reference" class="btn" type="button">Photo de référence</button>
+        <button id="btn-cam-newgame" class="btn btn-primary" type="button">Nouvelle partie</button>
       </div>
     </section>
 
@@ -60,6 +106,22 @@
       </header>
 
       <div class="game-grid">
+        <div class="board-pane">
+          <div class="board-wrap">
+            <canvas id="board-canvas" width="640" height="640"></canvas>
+            <canvas id="dart-layer" width="640" height="640"></canvas>
+            <div id="board-placeholder" class="board-placeholder">
+              <p>Vue de la cible</p>
+              <p class="muted">Lancez la caméra puis calibrez la cible.</p>
+            </div>
+            <div id="board-badge" class="board-badge" hidden></div>
+          </div>
+          <div class="board-toolbar">
+            <button id="btn-detect" class="btn btn-primary" type="button">Lancer détection</button>
+            <button id="btn-add-dart" class="btn" type="button">Ajouter</button>
+          </div>
+        </div>
+
         <div class="voice-pane">
           <div class="voice-hero">
             <div id="voice-status" class="voice-status">Appuyez sur « Activer la voix »</div>
@@ -69,7 +131,7 @@
           <div class="voice-toolbar">
             <button id="btn-voice-listen" class="btn btn-primary" type="button">Activer la voix</button>
             <button id="btn-voice-repeat" class="btn" type="button">Redire</button>
-            <button id="btn-add-dart" class="btn" type="button">Ajouter</button>
+            <button id="btn-voice-add" class="btn" type="button">Ajouter</button>
           </div>
         </div>
 
@@ -109,6 +171,9 @@
   </noscript>
 
   <script src="js/scoring.js"></script>
+  <script src="js/calibration.js"></script>
+  <script src="js/detection.js"></script>
+  <script src="js/camera.js"></script>
   <script src="js/voice-parse.js"></script>
   <script src="js/voice-session.js"></script>
   <script src="js/games/501.js"></script>

@@ -387,6 +387,100 @@
     });
   }
 
+  /* ----------------------------- Calibration ----------------------------- */
+
+  function calibrationTests(t, api) {
+    var Calibration = api.Calibration;
+
+    t.test('homographie : identité', function () {
+      var pts = [
+        { x: 0, y: 0 }, { x: 0, y: 100 }, { x: 100, y: 0 }, { x: 100, y: 100 }
+      ];
+      var H = Calibration.computeHomography(pts, pts);
+      t.ok(H, 'matrice calculée');
+      var p = Calibration.apply(H, 42, 77);
+      t.ok(Math.abs(p.x - 42) < 1e-6 && Math.abs(p.y - 77) < 1e-6, 'point inchangé');
+    });
+
+    t.test('homographie : mise à l’échelle', function () {
+      var from = [
+        { x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 0 }, { x: 1, y: 1 }
+      ];
+      var to = [
+        { x: 0, y: 0 }, { x: 0, y: 100 }, { x: 100, y: 0 }, { x: 100, y: 100 }
+      ];
+      var H = Calibration.computeHomography(from, to);
+      var p = Calibration.apply(H, 0.5, 0.5);
+      t.ok(Math.abs(p.x - 50) < 1e-6 && Math.abs(p.y - 50) < 1e-6);
+    });
+
+    t.test('homographie : inverse', function () {
+      var from = [
+        { x: 10, y: 20 }, { x: 30, y: 25 }, { x: 15, y: 60 }, { x: 55, y: 70 }
+      ];
+      var to = [
+        { x: 0, y: 0 }, { x: 0, y: 200 }, { x: 200, y: 0 }, { x: 200, y: 200 }
+      ];
+      var H = Calibration.computeHomography(from, to);
+      var Hinv = Calibration.invert3x3(H);
+      var p = Calibration.apply(H, 25, 40);
+      var q = Calibration.apply(Hinv, p.x, p.y);
+      t.ok(Math.abs(q.x - 25) < 1e-6 && Math.abs(q.y - 40) < 1e-6);
+    });
+
+    t.test('calibration : points canoniques', function () {
+      var size = 640;
+      var canon = Calibration.canonicalPoints(size);
+      t.equal(canon.center.x, 320);
+      t.equal(canon.center.y, 320);
+      var cal = Calibration.create(canon.points, size);
+      var center = Calibration.apply(cal.HImgToRect, 320, 320);
+      t.ok(Math.abs(center.x - 320) < 1e-6 && Math.abs(center.y - 320) < 1e-6,
+        'le centre reste au centre');
+      var top = Calibration.apply(cal.HImgToRect, canon.points[0].x, canon.points[0].y);
+      t.ok(Math.abs(top.x - canon.points[0].x) < 1e-6 && Math.abs(top.y - canon.points[0].y) < 1e-6,
+        'le haut reste en haut');
+    });
+
+    t.test('calibration : le redressement utilise la matrice redressé → image', function () {
+      var W = 800, H = 450, size = 640;
+      var src = new Uint8ClampedArray(W * H * 4);
+      var x, y, i;
+      for (y = 0; y < H; y++) {
+        for (x = 0; x < W; x++) {
+          i = (y * W + x) * 4;
+          src[i] = 90; src[i + 1] = 90; src[i + 2] = 90; src[i + 3] = 255;
+        }
+      }
+      // Pastille jaune au centre exact de l'image : elle doit se retrouver au centre du carré.
+      for (y = H / 2 - 10; y < H / 2 + 10; y++) {
+        for (x = W / 2 - 10; x < W / 2 + 10; x++) {
+          i = (y * W + x) * 4;
+          src[i] = 255; src[i + 1] = 255; src[i + 2] = 0;
+        }
+      }
+
+      var pts = [
+        { x: 400, y: 60 }, { x: 400, y: 390 }, { x: 140, y: 225 }, { x: 660, y: 225 }
+      ];
+      var cal = Calibration.create(pts, size, W, H);
+      var out = new Uint8ClampedArray(size * size * 4);
+      Calibration.warp(src, W, H, cal.HRectToImg, out, size);
+
+      var black = 0;
+      for (i = 0; i < out.length; i += 4) {
+        if (out[i] + out[i + 1] + out[i + 2] === 0) black++;
+      }
+      t.ok(black / (size * size) < 0.02,
+        'le redressement ne produit pas de zones noires (vu ' + black + ' px)');
+
+      var centre = (size / 2) * size + (size / 2);
+      var o = centre * 4;
+      t.ok(out[o] > 200 && out[o + 1] > 200 && out[o + 2] < 60,
+        'le centre de l’image source reste au centre du carré');
+    });
+  }
+
   /* ----------------------------- Voix ----------------------------- */
 
   function voiceTests(t, api) {
@@ -472,6 +566,7 @@
 
   function register(t, api) {
     if (api.Scoring) scoringTests(t, api);
+    if (api.Calibration) calibrationTests(t, api);
     if (api.VoiceParse) voiceTests(t, api);
     if (api.Games501) game501Tests(t, api);
     if (api.GamesCricket) cricketTests(t, api);
