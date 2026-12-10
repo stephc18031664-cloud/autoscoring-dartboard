@@ -150,6 +150,22 @@ img { max-width: 100%; }
   font-weight: 800;
 }
 
+/* Badge de version : sert à vérifier que la dernière mise à jour est bien chargée. */
+.version-tag {
+  display: inline-block;
+  vertical-align: super;
+  font-size: .42em;
+  font-weight: 800;
+  letter-spacing: .08em;
+  line-height: 1;
+  padding: 3px 7px;
+  margin-left: 4px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: rgba(59, 130, 246, .18);
+  border: 1px solid rgba(59, 130, 246, .5);
+}
+
 .brand-tag { color: var(--muted); font-size: .98rem; }
 
 .home-status {

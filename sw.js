@@ -2,7 +2,7 @@
  * Les requêtes vers le CDN (OpenCV.js) ne sont pas mises en cache ici. */
 'use strict';
 
-const CACHE_NAME = 'autoscoring-v2-camera-voix';
+const CACHE_NAME = 'autoscoring-v3-version1';
 
 const APP_SHELL = [
   './',
