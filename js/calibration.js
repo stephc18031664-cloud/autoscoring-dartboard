@@ -237,6 +237,8 @@
 
   /**
    * Dessine le gabarit de la cible (cercles + rayons) pour vérifier la calibration.
+   * `opts.clear === false` conserve l'image déjà présente sous le gabarit
+   * (superposition sur la photo de la cible au lieu d'un fond noir).
    */
   function drawTemplate(ctx, size, opts) {
     opts = opts || {};
@@ -246,7 +248,7 @@
     var color = opts.color || 'rgba(120, 230, 255, 0.9)';
 
     ctx.save();
-    ctx.clearRect(0, 0, size, size);
+    if (opts.clear !== false) ctx.clearRect(0, 0, size, size);
     ctx.strokeStyle = color;
     ctx.lineWidth = Math.max(1, size / 400);
     ctx.setLineDash(opts.dashed ? [6, 6] : []);

@@ -114,8 +114,9 @@ Le mode voix ne demande aucun montage : l'iPhone peut rester dans la main.
 2. **Démarrer la caméra** → autoriser la caméra. Vérifier que l'image est nette et que la
    cible est entièrement visible.
 3. **Calibrer** : suivre les 4 étapes (haut, bas, gauche, droite du double extérieur).
-   Vérifier sur l'aperçu redressé que le cercle de la cible coïncide avec le gabarit affiché.
-   Sinon, **Recommencer**.
+   Vérifier sur l'aperçu redressé que le cercle de la cible coïncide avec le gabarit affiché :
+   la photo de la cible apparaît **sous** le gabarit cyan, et la vue brute en haut à gauche
+   rappelle où les 4 points ont été pris. Sinon, **Recommencer**.
 4. **Photo de référence** : retirer toutes les fléchettes, puis appuyer sur
    « Prendre la photo de référence ». Attendre la confirmation.
 5. **Nouvelle partie** : choisir le mode, le nombre de joueurs et les noms.

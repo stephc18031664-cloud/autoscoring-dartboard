@@ -979,9 +979,12 @@
     tmp.data.set(out);
     ctx.putImageData(tmp, 0, 0);
 
+    // `clear: false` : le gabarit se superpose à la photo de la cible.
+    // Sans cela, le gabarit effaçait l'image redressée et l'aperçu restait noir.
     Calibration.drawTemplate(ctx, RENDER_SIZE, {
       ratios: Scoring.RATIOS,
-      color: 'rgba(80, 230, 255, .95)'
+      color: 'rgba(80, 230, 255, .95)',
+      clear: false
     });
 
     drawRawThumbnail(ctx, work.canvas);

@@ -479,6 +479,22 @@
       t.ok(out[o] > 200 && out[o + 1] > 200 && out[o + 2] < 60,
         'le centre de l’image source reste au centre du carré');
     });
+
+    t.test('gabarit : se superpose à l’image sans l’effacer', function () {
+      var effacements = 0;
+      var ctx = {
+        save: function () {}, restore: function () {},
+        clearRect: function () { effacements++; },
+        beginPath: function () {}, arc: function () {}, stroke: function () {},
+        moveTo: function () {}, lineTo: function () {}, setLineDash: function () {}
+      };
+
+      Calibration.drawTemplate(ctx, 640, { ratios: null, clear: false });
+      t.equal(effacements, 0, 'aucun effacement : la photo reste visible');
+
+      Calibration.drawTemplate(ctx, 640, { ratios: null });
+      t.equal(effacements, 1, 'effacement conservé par défaut');
+    });
   }
 
   /* ----------------------------- Voix ----------------------------- */
