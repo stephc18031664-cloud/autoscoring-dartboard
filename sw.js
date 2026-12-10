@@ -2,7 +2,7 @@
  * Les requêtes vers le CDN (OpenCV.js) ne sont pas mises en cache ici. */
 'use strict';
 
-const CACHE_NAME = 'autoscoring-v4-gabarit-superpose';
+const CACHE_NAME = 'autoscoring-v5-loupe-calibration';
 
 const APP_SHELL = [
   './',

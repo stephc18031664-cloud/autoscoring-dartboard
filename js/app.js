@@ -757,7 +757,7 @@
       var names = ['le haut', 'le bas', 'la gauche', 'la droite'];
       var idx = c.points.length;
       el.calibText.textContent = idx < 4
-        ? 'Touchez ' + names[idx] + ' du double extérieur (' + (idx + 1) + '/4)'
+        ? 'Touchez ' + names[idx] + ' du double extérieur (' + (idx + 1) + '/4), puis glissez pour ajuster.'
         : '4 points enregistrés';
 
       addCalibButton('Annuler le point', 'btn', function () {
@@ -874,19 +874,157 @@
       ctx.fillStyle = '#fff';
       ctx.fillText(String(i + 1), x, y + 1);
     });
+
+    // Point en cours de placement : loupe de précision sous le doigt.
+    var drag = state.calibration.drag;
+    if (drag) {
+      drawCalibrationLoupe(ctx, drag, dispW, dispH);
+      ctx.strokeStyle = 'rgba(255, 196, 71, .95)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(drag.x * dispW, drag.y * dispH, 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
-  function handleCalibrationTap(evt) {
-    if (!state.calibration.active || state.calibration.phase !== 'capture') return;
-    if (state.calibration.points.length >= 4) return;
+  /**
+   * Loupe : affiche un fort grossissement de la zone sous le doigt, pour
+   * placer un point au pixel près malgré la taille des doigts.
+   * L'image est lue directement dans la vidéo (aucune capture nécessaire).
+   */
+  function drawCalibrationLoupe(ctx, p, dispW, dispH) {
+    var vw = el.video.videoWidth || 0;
+    var vh = el.video.videoHeight || 0;
+    if (!vw || !vh || !dispW || !dispH) return;
 
-    var canvas = el.calibOverlay;
-    var rect = canvas.getBoundingClientRect();
+    var scale = dispW / vw;                          // px affichés par px vidéo
+    var r = Math.min(Math.max(Math.round(Math.min(dispW, dispH) * 0.13), 44), 76);
+    var zoom = 7;                                     // grossissement
+    var srcSize = (2 * r / zoom) / scale;              // fenêtre échantillonnée
+
+    var px = p.x * vw;
+    var py = p.y * vh;
+    var sx = Math.min(Math.max(px - srcSize / 2, 0), Math.max(0, vw - srcSize));
+    var sy = Math.min(Math.max(py - srcSize / 2, 0), Math.max(0, vh - srcSize));
+
+    var tx = p.x * dispW;
+    var ty = p.y * dispH;
+    var margin = 8;
+    var lx = Math.min(Math.max(tx, r + margin), dispW - r - margin);
+    var ly = ty - r - 58;
+    if (ly - r < margin) ly = ty + r + 58;
+    ly = Math.min(Math.max(ly, r + margin), dispH - r - margin);
+
+    ctx.save();
+
+    // Trait de rappel entre le doigt et la loupe.
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(lx, ly);
+    ctx.strokeStyle = 'rgba(255, 255, 255, .4)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Image grossie, découpée en cercle.
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(lx, ly, r, 0, Math.PI * 2);
+    ctx.clip();
+    try {
+      ctx.drawImage(el.video, sx, sy, srcSize, srcSize, lx - r, ly - r, r * 2, r * 2);
+    } catch (e) { /* vidéo pas prête : loupe vide */ }
+    ctx.restore();
+
+    // Réticule et bord de la loupe.
+    ctx.beginPath();
+    ctx.moveTo(lx - r, ly); ctx.lineTo(lx + r, ly);
+    ctx.moveTo(lx, ly - r); ctx.lineTo(lx, ly + r);
+    ctx.strokeStyle = 'rgba(255, 90, 90, .8)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(lx, ly, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 196, 71, .95)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.font = 'bold 12px -apple-system, sans-serif';
+    ctx.fillStyle = 'rgba(255, 255, 255, .9)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('×' + zoom, lx, ly + r - 12);
+
+    ctx.restore();
+  }
+
+  /** Point normalisé sous le doigt, ou null hors de l'image. */
+  function calibrationPointFromEvent(evt) {
+    var rect = el.calibOverlay.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
     var x = (evt.clientX - rect.left) / rect.width;
     var y = (evt.clientY - rect.top) / rect.height;
-    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+    return { x: x, y: y };
+  }
 
-    state.calibration.points.push({ x: x, y: y });
+  function canPlaceCalibrationPoint() {
+    var c = state.calibration;
+    return !!(c && c.active && c.phase === 'capture' && c.points.length < 4);
+  }
+
+  /** Appui : on place un point provisoire et on affiche la loupe. */
+  function beginCalibrationPoint(evt) {
+    if (!canPlaceCalibrationPoint()) return;
+    var p = calibrationPointFromEvent(evt);
+    if (!p) return;
+    state.calibration.drag = p;
+    if (evt.pointerId != null && el.calibOverlay.setPointerCapture) {
+      try { el.calibOverlay.setPointerCapture(evt.pointerId); } catch (e) { /* ignore */ }
+    }
+    drawCalibrationOverlay();
+  }
+
+  /** Glissement : le point suit le doigt, au pixel près, dans la loupe. */
+  function moveCalibrationPoint(evt) {
+    var c = state.calibration;
+    if (!c || !c.drag) return;
+    var p = calibrationPointFromEvent(evt);
+    if (!p) return;
+    c.drag = p;
+    drawCalibrationOverlay();
+  }
+
+  /** Relâchement : le point est validé. Un simple appui suffit aussi. */
+  function endCalibrationPoint(evt) {
+    var c = state.calibration;
+    if (!c || !c.drag) return;
+
+    var p = calibrationPointFromEvent(evt) || c.drag;
+    c.drag = null;
+
+    if (!canPlaceCalibrationPoint()) {
+      drawCalibrationOverlay();
+      return;
+    }
+
+    c.points.push(p);
+    drawCalibrationOverlay();
+
+    if (c.points.length === 4) {
+      enterCalibrationCheck(c.points);
+    } else {
+      renderCalibrationUI();
+    }
+  }
+
+  /** Ancien comportement (appui simple) : conservé si les événements pointeur manquent. */
+  function handleCalibrationTap(evt) {
+    if (!canPlaceCalibrationPoint()) return;
+    var p = calibrationPointFromEvent(evt);
+    if (!p) return;
+
+    state.calibration.points.push(p);
     drawCalibrationOverlay();
 
     if (state.calibration.points.length === 4) {
@@ -2521,10 +2659,28 @@
       else updateHomeStatus();
     });
 
-    el.calibOverlay.addEventListener('pointerdown', function (evt) {
-      evt.preventDefault();
-      handleCalibrationTap(evt);
-    });
+    // Calibration : appui + glissement avec loupe de précision.
+    // Un simple appui (sans glissement) reste accepté.
+    if (window.PointerEvent) {
+      el.calibOverlay.addEventListener('pointerdown', function (evt) {
+        evt.preventDefault();
+        beginCalibrationPoint(evt);
+      });
+      el.calibOverlay.addEventListener('pointermove', function (evt) {
+        moveCalibrationPoint(evt);
+      });
+      el.calibOverlay.addEventListener('pointerup', function (evt) {
+        endCalibrationPoint(evt);
+      });
+      el.calibOverlay.addEventListener('pointercancel', function (evt) {
+        endCalibrationPoint(evt);
+      });
+    } else {
+      el.calibOverlay.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        handleCalibrationTap(evt);
+      });
+    }
 
     el.btnValidate.addEventListener('click', function () {
       clearTimeout(state.voice.confirmTimer);
