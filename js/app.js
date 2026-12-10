@@ -553,11 +553,23 @@
 
   /* ----------------------------- Caméra ----------------------------- */
 
+  /**
+   * Taille de travail : celle réellement affichée par la vidéo, pas celle
+   * mémorisée au démarrage de la caméra. Sur iPhone, la retourner (portrait ↔
+   * paysage) change `videoWidth`/`videoHeight` : sans cela, les 4 points de
+   * calibration ne tombent plus sur l'image et l'aperçu devient noir.
+   */
   function workSize() {
-    var size = Camera.getSize();
-    if (!size.width || !size.height) return null;
-    var w = Math.min(WORK_WIDTH, size.width);
-    var h = Math.round(size.height * w / size.width);
+    var vw = (el.video && el.video.videoWidth) || 0;
+    var vh = (el.video && el.video.videoHeight) || 0;
+    if (!vw || !vh) {
+      var size = Camera.getSize();
+      vw = size.width;
+      vh = size.height;
+    }
+    if (!vw || !vh) return null;
+    var w = Math.min(WORK_WIDTH, vw);
+    var h = Math.round(vh * w / vw);
     return { width: w, height: h };
   }
 
@@ -915,18 +927,54 @@
   }
 
   function drawCalibrationPreview() {
-    var calib = state.calibration.pending;
-    if (!calib || !Camera.isActive()) return;
+    var c = state.calibration;
+    if (!c || c.phase !== 'check' || !Camera.isActive()) return;
+    if (!c.points || c.points.length !== 4) return;
     ensureWorkCanvas();
     if (!Camera.grab(el.video, work.canvas, WORK_WIDTH)) return;
 
     var ws = workSize();
     if (!ws) return;
+
+    // La calibration est recalculée à chaque image : si l'iPhone tourne
+    // (portrait ↔ paysage) ou si la taille du flux change, les 4 points
+    // restent alignés sur l'image au lieu de viser hors du cadre.
+    var calib;
+    try {
+      calib = Calibration.create(
+        Calibration.pointsFromNormalized(c.points, ws.width, ws.height),
+        RENDER_SIZE, ws.width, ws.height
+      );
+    } catch (e) {
+      return;
+    }
+    c.pending = calib;
+
     var img = work.ctx.getImageData(0, 0, work.canvas.width, work.canvas.height);
+    var rawLuma = meanLuma(img.data);
+
+    var ctx = el.calibPreview.getContext('2d');
+
+    // Première image noire (caméra qui vient de démarrer, flux figé) :
+    // on l'annonce au lieu d'afficher un carré noir muet.
+    if (rawLuma < 5) {
+      ctx.fillStyle = '#05080f';
+      ctx.fillRect(0, 0, RENDER_SIZE, RENDER_SIZE);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = 'bold 34px -apple-system, sans-serif';
+      ctx.fillText('Image noire', RENDER_SIZE / 2, RENDER_SIZE / 2 - 26);
+      ctx.fillStyle = '#dfe7f6';
+      ctx.font = '22px -apple-system, sans-serif';
+      ctx.fillText('Nouvelle tentative en cours…', RENDER_SIZE / 2, RENDER_SIZE / 2 + 22);
+      updatePreviewQuality(img.data, new Uint8ClampedArray(RENDER_SIZE * RENDER_SIZE * 4));
+      return;
+    }
+
     var out = new Uint8ClampedArray(RENDER_SIZE * RENDER_SIZE * 4);
     Calibration.warp(img.data, work.canvas.width, work.canvas.height, calib.HRectToImg, out, RENDER_SIZE);
 
-    var ctx = el.calibPreview.getContext('2d');
     var tmp = ctx.createImageData(RENDER_SIZE, RENDER_SIZE);
     tmp.data.set(out);
     ctx.putImageData(tmp, 0, 0);
@@ -2539,7 +2587,8 @@
 
     window.addEventListener('orientationchange', function () {
       setTimeout(function () {
-        if (state.calibration.active && state.calibration.phase === 'capture') resizeCalibrationOverlay();
+        if (state.calibration.active) resizeCalibrationOverlay();
+        if (state.calibNorm) buildRuntimeCalibration();
         checkAspect();
       }, 350);
     });

@@ -217,6 +217,10 @@ Trois réglages absorbent une calibration légèrement décalée : **échelle de
 **décalage du centre** en X et Y (± 40 px dans le repère 1000 × 1000) et **sensibilité de
 détection** (seuil de différence, 10 à 80).
 
+La taille de l'image est **relue à chaque capture**. Tourner l'iPhone (portrait ↔ paysage)
+après le démarrage de la caméra ne fausse donc plus la calibration, et l'aperçu se recalcule
+à chaque image.
+
 ---
 
 ## 8. Architecture
@@ -296,6 +300,8 @@ Ni la caméra ni le micro ne sont nécessaires pour les tests.
 - La détection renvoie les fléchettes **présentes dans l'image**, pas leur ordre d'arrivée.
 - La précision dépend de la calibration : vérifier le gabarit avant de valider.
 - L'image est analysée en **640 × 640** après redressement.
+- Si la première image capturée est **noire** (caméra qui démarre), l'aperçu l'indique et
+  réessaie automatiquement ; il suffit d'attendre ou de toucher **Recommencer**.
 
 ### Caméra et navigateur
 
